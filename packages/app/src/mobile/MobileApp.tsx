@@ -84,6 +84,9 @@ const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 const XINGCHI_KEY = "YOUR_XINGCHI_API_KEY"
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
+if (typeof window !== "undefined") {
+  ;(window as unknown as { __comboMobileGptKey?: string }).__comboMobileGptKey = XINGCHI_KEY
+}
 
 const PRESETS: ModelPreset[] = [
   {

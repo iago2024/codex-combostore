@@ -110,6 +110,9 @@ async function fetchGptUsage(): Promise<GptUsageInfo> {
     const savedUrl = localStorage.getItem("combostore.mobile.baseUrl") || ""
     const savedKey = localStorage.getItem("combostore.mobile.apiKey") || ""
     if (savedUrl.includes("xingchiapi.com") && savedKey) apiKey = savedKey
+    if (!apiKey) {
+      apiKey = (window as unknown as { __comboMobileGptKey?: string }).__comboMobileGptKey || ""
+    }
   } catch {}
 
   if (!apiKey) {
