@@ -28,6 +28,8 @@ type ComboAndroidApi = {
   pickAnyFiles?: () => void
   httpPostAsync: (reqId: string, url: string, headersJson: string, body: string) => void
   httpAbort: (reqId: string) => void
+  networkStatus?: () => string
+  openVpnApp?: (kind: "tor" | "warp") => boolean
 }
 
 type AttachedFile = {
@@ -96,6 +98,33 @@ const PRESETS: ModelPreset[] = [
     model: "gpt-6.1-sol",
     apiKey: XINGCHI_KEY,
     wireApi: "responses",
+    extraHeaders: XINGCHI_HDR,
+  },
+  {
+    id: "deepseek-v4.1-flash-free",
+    label: "Zen / DeepSeek V4.1 Flash (Free)",
+    baseUrl: "https://opencode.ai/zen/v1",
+    model: "deepseek-v4.1-flash-free",
+    apiKey: "public",
+    wireApi: "chat",
+    extraHeaders: XINGCHI_HDR,
+  },
+  {
+    id: "deepseek-v4-flash-free",
+    label: "Zen / DeepSeek V4 Flash (Free)",
+    baseUrl: "https://opencode.ai/zen/v1",
+    model: "deepseek-v4-flash-free",
+    apiKey: "public",
+    wireApi: "chat",
+    extraHeaders: XINGCHI_HDR,
+  },
+  {
+    id: "hy4-flash-free",
+    label: "Zen / HY4 Flash (Free)",
+    baseUrl: "https://opencode.ai/zen/v1",
+    model: "hy4-flash-free",
+    apiKey: "public",
+    wireApi: "chat",
     extraHeaders: XINGCHI_HDR,
   },
   {
@@ -248,6 +277,38 @@ export function MobileApp() {
   const [styleOpen, setStyleOpen] = createSignal(false)
   const [telemetryOpen, setTelemetryOpen] = createSignal(false)
   const [jailbreaksOpen, setJailbreaksOpen] = createSignal(false)
+  const [resetOpen, setResetOpen] = createSignal(false)
+  const [netIp, setNetIp] = createSignal("Consultando...")
+  const [hasOrbot, setHasOrbot] = createSignal(false)
+  const [hasWarp, setHasWarp] = createSignal(false)
+  const [resetNote, setResetNote] = createSignal("")
+
+  const refreshNetworkStatus = () => {
+    setNetIp("Consultando...")
+    window.setTimeout(() => {
+      try {
+        const raw = getBridge()?.networkStatus?.()
+        if (raw) {
+          const d = JSON.parse(raw) as { ip?: string; hasOrbot?: boolean; hasWarp?: boolean }
+          setNetIp(d.ip || "Sem resposta")
+          setHasOrbot(!!d.hasOrbot)
+          setHasWarp(!!d.hasWarp)
+          return
+        }
+      } catch {}
+      setNetIp("IndisponÃ­vel")
+    }, 30)
+  }
+
+  const triggerResetDiario = () => {
+    try {
+      sessionStorage.clear()
+      localStorage.setItem("combostore.mobile.resetAt", String(Date.now()))
+    } catch {}
+    setResetNote("Identidade local limpa. Para trocar o IP do limite diÃ¡rio, use Orbot (Tor) ou WARP abaixo.")
+    setResetOpen(true)
+    refreshNetworkStatus()
+  }
   const bridge = (window as unknown as { ComboAndroid: ComboAndroidApi }).ComboAndroid
   const workspace = bridge.getWorkspacePath()
 
@@ -667,7 +728,7 @@ export function MobileApp() {
               type="button"
               onClick={() => setJailbreaksOpen(true)}
               title={activeJailbreak() ? `Jailbreak: ${activeJailbreak()!.title}` : "Escolher jailbreak"}
-              class="flex h-7 max-w-[110px] items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
+              class="flex h-7 max-w-[96px] items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
             >
               <span
                 class={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -675,6 +736,15 @@ export function MobileApp() {
                 }`}
               />
               <span class="truncate">{activeJailbreak() ? activeJailbreak()!.title : "Jailbreaks"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={triggerResetDiario}
+              title="Reset DiÃ¡rio (limpar sessÃ£o e trocar IP via Tor/WARP)"
+              class="flex h-7 items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
+            >
+              <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>Reset</span>
             </button>
             <button
               type="button"
@@ -727,6 +797,60 @@ export function MobileApp() {
       <CodexStylePicker open={styleOpen()} onClose={() => setStyleOpen(false)} />
       <CodexTelemetryPanel open={telemetryOpen()} onClose={() => setTelemetryOpen(false)} />
       <JailbreaksModal open={jailbreaksOpen()} onClose={() => setJailbreaksOpen(false)} />
+      <Show when={resetOpen()}>
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setResetOpen(false)}
+        >
+          <div
+            class="w-full max-w-[360px] rounded-2xl border border-v2-border-border-strong bg-v2-background-bg-deep p-4 shadow-[0_20px_60px_rgba(0,0,0,0.9)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div class="mb-2 flex items-center justify-between">
+              <div class="text-sm font-bold text-v2-text-text-strong">Reset DiÃ¡rio (IP / VPN)</div>
+              <button
+                type="button"
+                onClick={() => setResetOpen(false)}
+                class="rounded px-2 py-0.5 text-xs text-v2-text-text-muted"
+              >
+                âœ•
+              </button>
+            </div>
+            <div class="mb-3 rounded-lg border border-v2-border-border-muted bg-v2-background-bg-layer-01 p-2.5 text-[11px] text-v2-text-text-muted">
+              {resetNote()}
+            </div>
+            <div class="mb-3 flex items-center justify-between rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-01 px-3 py-2 text-[11px]">
+              <span class="text-v2-text-text-muted">IP atual:</span>
+              <span class="font-mono font-bold text-v2-text-text-accent">{netIp()}</span>
+              <button
+                type="button"
+                onClick={refreshNetworkStatus}
+                class="rounded border border-v2-border-border-muted px-2 py-0.5 text-[10px] text-v2-text-text-base"
+              >
+                â†»
+              </button>
+            </div>
+            <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => getBridge()?.openVpnApp?.("tor")}
+                class="flex items-center justify-between rounded-xl border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-3 py-2.5 text-left text-xs font-semibold text-v2-text-text-strong"
+              >
+                <span>Orbot (Tor) â€” Recomendado p/ Reset</span>
+                <span class="text-[10px] text-emerald-400">{hasOrbot() ? "Abrir" : "Instalar"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => getBridge()?.openVpnApp?.("warp")}
+                class="flex items-center justify-between rounded-xl border border-v2-border-border-base bg-v2-background-bg-layer-01 px-3 py-2.5 text-left text-xs font-medium text-v2-text-text-base"
+              >
+                <span>1.1.1.1 (Cloudflare WARP)</span>
+                <span class="text-[10px] text-v2-text-text-muted">{hasWarp() ? "Abrir" : "Instalar"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Show>
 
       {/* Codex Left Icon Rail */}
       <nav class="z-30 flex w-11 shrink-0 flex-col items-center justify-between border-r border-v2-border-border-muted bg-v2-background-bg-deep py-2.5 select-none">

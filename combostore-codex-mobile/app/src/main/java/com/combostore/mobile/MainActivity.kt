@@ -930,6 +930,53 @@ class MainActivity : AppCompatActivity() {
         fun httpAbort(reqId: String) {
             activeCalls.remove(reqId)?.cancel()
         }
+
+        private fun isPkgInstalled(pkg: String): Boolean {
+            return try {
+                packageManager.getPackageInfo(pkg, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun networkStatus(): String {
+            val hasOrbot = isPkgInstalled("org.torproject.android")
+            val hasWarp = isPkgInstalled("com.cloudflare.onedotonedotonedotone")
+            var ip = ""
+            try {
+                val req = Request.Builder().url("https://api.ipify.org?format=text").get().build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) ip = (resp.body?.string() ?: "").trim()
+                }
+            } catch (_: Exception) {}
+            return JSONObject()
+                .put("ip", ip)
+                .put("hasOrbot", hasOrbot)
+                .put("hasWarp", hasWarp)
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun openVpnApp(kind: String): Boolean {
+            val pkg = if (kind == "tor") "org.torproject.android" else "com.cloudflare.onedotonedotonedotone"
+            return try {
+                val launch = packageManager.getLaunchIntentForPackage(pkg)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(launch)
+                    true
+                } else {
+                    val market = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+                    market.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(market)
+                    false
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
