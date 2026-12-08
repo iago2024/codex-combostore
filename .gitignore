@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+.git/
+*.exe
+*.zip
+*.apk
+*.bun-build
+*.log
+.env
+.env.*
