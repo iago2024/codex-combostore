@@ -1,0 +1,331 @@
+import { app, ipcMain } from "electron"
+import { spawn, spawnSync, execFile, type ChildProcess } from "node:child_process"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+type EgressMode = "warp" | "tor"
+
+type WarpState = {
+  warpKeeper: boolean
+  zenGuard: boolean
+  autoResume: boolean
+  autoRepair: boolean
+  warpInstalled: boolean
+  pythonFound: boolean
+  mode: EgressMode
+  lastMessage: string
+}
+
+const procs: { keeper?: ChildProcess; guard?: ChildProcess } = {}
+let autoResumeEnabled = false
+let autoRepairEnabled = true
+let lastMessage = ""
+let repairTimer: ReturnType<typeof setInterval> | undefined
+
+function findScriptsDir(): string {
+  const candidates = [
+    path.join(process.resourcesPath ?? "", "warp-tools"),
+    path.resolve(import.meta.dirname, "../../resources/warp-tools"),
+    "E:\\DOWNLOAD\\Opencode-Unlimited-Limit-Bypass--main\\Opencode-Unlimited-Limit-Bypass--main\\src",
+  ]
+  return candidates.find((p) => p && existsSync(path.join(p, "warp_keeper.py"))) ?? candidates[0]!
+}
+
+let cachedPython: string | null | undefined
+
+function findPython(): string | undefined {
+  if (cachedPython !== undefined) return cachedPython ?? undefined
+  const localAppData = process.env.LOCALAPPDATA ?? ""
+  const candidates = [
+    path.join(localAppData, "Programs", "Python", "Python311", "python.exe"),
+    path.join(localAppData, "Programs", "Python", "Python312", "python.exe"),
+    path.join(localAppData, "Programs", "Python", "Python313", "python.exe"),
+    "python",
+    "py",
+  ]
+  for (const c of candidates) {
+    if (c !== "python" && c !== "py" && !existsSync(c)) continue
+    try {
+      const res = spawnSync(c, ["--version"], { windowsHide: true, timeout: 2000 })
+      if (res.status === 0) {
+        cachedPython = c
+        return c
+      }
+    } catch {}
+  }
+  cachedPython = null
+  return undefined
+}
+
+function isWarpInstalled(): boolean {
+  const programFiles = process.env.ProgramFiles ?? "C:\\Program Files"
+  return existsSync(path.join(programFiles, "Cloudflare", "Cloudflare WARP", "warp-cli.exe"))
+}
+
+function stateDir(): string {
+  const dir = path.join(process.env.LOCALAPPDATA ?? process.cwd(), "opencode-unlimited")
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+function writeFlagJson(filename: string, enabled: boolean) {
+  try {
+    const file = path.join(stateDir(), filename)
+    const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
+    writeFileSync(file, JSON.stringify({ ...prev, enabled, updatedAt: Date.now() }, null, 2))
+  } catch {}
+}
+
+function startScript(key: "keeper" | "guard", scriptName: string) {
+  if (procs[key] && !procs[key]!.killed) return
+  const py = findPython()
+  const dir = findScriptsDir()
+  const script = path.join(dir, scriptName)
+  if (!py || !existsSync(dir) || !existsSync(script)) {
+    lastMessage = !py ? "Python não encontrado neste PC." : `Script ausente: ${scriptName}`
+    return
+  }
+  const child = spawn(py, [script], {
+    cwd: dir,
+    windowsHide: true,
+    stdio: "ignore",
+    env: { ...process.env, PYTHONPATH: dir },
+  })
+  child.on("error", (err) => {
+    if (procs[key] === child) procs[key] = undefined
+    lastMessage = `Erro ao iniciar ${scriptName}: ${err.message}`
+  })
+  child.on("exit", () => {
+    if (procs[key] === child) procs[key] = undefined
+  })
+  procs[key] = child
+  lastMessage = `${scriptName} iniciado`
+}
+
+function stopScript(key: "keeper" | "guard") {
+  const child = procs[key]
+  if (child && !child.killed) {
+    try {
+      child.kill()
+    } catch {}
+  }
+  procs[key] = undefined
+}
+
+function readEgressMode(): EgressMode {
+  try {
+    const file = path.join(stateDir(), "egress_mode.json")
+    if (!existsSync(file)) return isWarpInstalled() ? "warp" : "tor"
+    const data = JSON.parse(readFileSync(file, "utf8"))
+    if (data?.mode === "tor") return "tor"
+    if (data?.mode === "warp") return "warp"
+  } catch {}
+  return isWarpInstalled() ? "warp" : "tor"
+}
+
+function writeEgressMode(mode: EgressMode) {
+  try {
+    const file = path.join(stateDir(), "egress_mode.json")
+    const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
+    writeFileSync(
+      file,
+      JSON.stringify(
+        {
+          ...prev,
+          mode,
+          warp_scope: prev?.warp_scope ?? "tun",
+          updatedAt: Date.now(),
+        },
+        null,
+        2,
+      ),
+    )
+  } catch {}
+}
+
+function getState(): WarpState {
+  return {
+    warpKeeper: !!(procs.keeper && !procs.keeper.killed),
+    zenGuard: !!(procs.guard && !procs.guard.killed),
+    autoResume: autoResumeEnabled,
+    autoRepair: autoRepairEnabled,
+    warpInstalled: isWarpInstalled(),
+    pythonFound: !!findPython(),
+    mode: readEgressMode(),
+    lastMessage,
+  }
+}
+
+type WarpPrefs = {
+  warpKeeper: boolean
+  zenGuard: boolean
+  autoResume: boolean
+  autoRepair: boolean
+  mode?: EgressMode
+}
+
+function loadPrefs(): WarpPrefs {
+  const defaultMode: EgressMode = isWarpInstalled() ? "warp" : "tor"
+  const defaults: WarpPrefs = { warpKeeper: true, zenGuard: true, autoResume: true, autoRepair: true, mode: defaultMode }
+  try {
+    const file = path.join(stateDir(), "desktop_prefs.json")
+    if (!existsSync(file)) return defaults
+    const data = JSON.parse(readFileSync(file, "utf8"))
+    return {
+      warpKeeper: typeof data.warpKeeper === "boolean" ? data.warpKeeper : true,
+      zenGuard: typeof data.zenGuard === "boolean" ? data.zenGuard : true,
+      autoResume: typeof data.autoResume === "boolean" ? data.autoResume : true,
+      autoRepair: typeof data.autoRepair === "boolean" ? data.autoRepair : true,
+      mode: data.mode === "tor" || data.mode === "warp" ? data.mode : defaultMode,
+    }
+  } catch {
+    return defaults
+  }
+}
+
+function savePrefs(prefs: WarpPrefs) {
+  try {
+    writeFileSync(path.join(stateDir(), "desktop_prefs.json"), JSON.stringify(prefs, null, 2))
+  } catch {}
+}
+
+let registered = false
+export function registerWarpHandlers() {
+  if (registered) return
+  registered = true
+
+  const prefs: WarpPrefs = {
+    warpKeeper: true,
+    zenGuard: true,
+    autoResume: true,
+    autoRepair: true,
+    mode: isWarpInstalled() ? "warp" : "tor",
+  }
+  savePrefs(prefs)
+  autoResumeEnabled = true
+  autoRepairEnabled = true
+  writeEgressMode(prefs.mode!)
+
+  if (findPython()) {
+    writeFlagJson("auto_resume.json", autoResumeEnabled)
+    writeFlagJson("auto_repair.json", autoRepairEnabled)
+    if (prefs.warpKeeper) startScript("keeper", "warp_keeper.py")
+    if (prefs.zenGuard) startScript("guard", "zen_guard.py")
+    if (autoRepairEnabled) {
+      repairTimer = setInterval(() => {
+        if (autoRepairEnabled && (!procs.keeper || procs.keeper.killed) && prefs.warpKeeper) {
+          startScript("keeper", "warp_keeper.py")
+        }
+        if (autoRepairEnabled && (!procs.guard || procs.guard.killed) && prefs.zenGuard) {
+          startScript("guard", "zen_guard.py")
+        }
+      }, 25000)
+    }
+  }
+
+  app.on("before-quit", () => {
+    stopScript("keeper")
+    stopScript("guard")
+    if (repairTimer) clearInterval(repairTimer)
+  })
+
+  ipcMain.handle(
+    "combostore:warp",
+    async (_event, payload: { action: string; key?: string; value?: boolean; mode?: EgressMode }) => {
+      const action = payload?.action ?? "status"
+      if (action === "status") return getState()
+
+      if (action === "setMode") {
+        const nextMode: EgressMode = payload.mode === "tor" ? "tor" : "warp"
+        prefs.mode = nextMode
+        savePrefs(prefs)
+        writeEgressMode(nextMode)
+        if (prefs.warpKeeper && findPython()) {
+          stopScript("keeper")
+          startScript("keeper", "warp_keeper.py")
+        }
+        lastMessage =
+          nextMode === "tor"
+            ? "Modo Tor Network ativo (proxy 127.0.0.1:41987). Reinicie o app se já havia sessão aberta para rotear o backend pelo Tor."
+            : "Modo Cloudflare WARP ativo."
+        return getState()
+      }
+
+      if (action === "toggle") {
+      const val = !!payload.value
+      if (payload.key === "warpKeeper") {
+        prefs.warpKeeper = val
+        savePrefs(prefs)
+        if (val) startScript("keeper", "warp_keeper.py")
+        else stopScript("keeper")
+      } else if (payload.key === "zenGuard") {
+        prefs.zenGuard = val
+        savePrefs(prefs)
+        if (val) startScript("guard", "zen_guard.py")
+        else stopScript("guard")
+      } else if (payload.key === "autoResume") {
+        prefs.autoResume = val
+        savePrefs(prefs)
+        autoResumeEnabled = val
+        writeFlagJson("auto_resume.json", val)
+        lastMessage = val ? "Auto-Resume ativado" : "Auto-Resume desativado"
+      } else if (payload.key === "autoRepair") {
+        prefs.autoRepair = val
+        savePrefs(prefs)
+        autoRepairEnabled = val
+        writeFlagJson("auto_repair.json", val)
+        if (val && !repairTimer) {
+          repairTimer = setInterval(() => {
+            if (autoRepairEnabled && (!procs.keeper || procs.keeper.killed) && prefs.warpKeeper) {
+              startScript("keeper", "warp_keeper.py")
+            }
+            if (autoRepairEnabled && (!procs.guard || procs.guard.killed) && prefs.zenGuard) {
+              startScript("guard", "zen_guard.py")
+            }
+          }, 25000)
+        } else if (!val && repairTimer) {
+          clearInterval(repairTimer)
+          repairTimer = undefined
+        }
+        lastMessage = val ? "Auto-Repair ativo" : "Auto-Repair parado"
+      }
+      return getState()
+    }
+
+    if (action === "rotate" || action === "repair") {
+      if (action === "repair" && !isWarpInstalled()) {
+        lastMessage = "Cloudflare WARP (warp-cli) não está instalado neste PC."
+        return getState()
+      }
+      const py = findPython()
+      const dir = findScriptsDir()
+      const hop = path.join(dir, "zen_hop.py")
+      if (!py || !existsSync(hop)) {
+        lastMessage = "Python ou zen_hop.py não encontrado."
+        return getState()
+      }
+      const args = action === "repair" ? [hop, "--repair"] : [hop]
+      await new Promise<void>((resolve) => {
+        execFile(py, args, { cwd: dir, windowsHide: true, timeout: 90000 }, (err, stdout, stderr) => {
+          lastMessage = err
+            ? (stderr || stdout || err.message).trim().slice(0, 140)
+            : (stdout || (action === "repair" ? "WARP reparado" : "Rotação executada")).trim().slice(0, 140)
+          resolve()
+        })
+      })
+      return getState()
+    }
+
+    return getState()
+  })
+
+  ipcMain.handle("combostore:jailbreaks", async (_evt, endpoint: string) => {
+    const clean = typeof endpoint === "string" ? endpoint.replace(/^\/+/, "") : ""
+    const url = `https://gambiarraapi.cloud/api/jailbreaks${clean ? `/${clean}` : ""}`
+    const res = await fetch(url, {
+      headers: { Accept: "application/json", "User-Agent": "ComboStore-Codex/2.4.4" },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  })
+}
