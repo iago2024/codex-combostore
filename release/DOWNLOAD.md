@@ -2,6 +2,7 @@
 
 ## Download
 - **Executável Windows (`ComboStore Codex.exe`):** https://gofile.io/d/kIUEjLOx
+- **Aplicativo Android (`ComboStore-Codex.apk`):** https://github.com/iago2024/codex-combostore/raw/main/release/ComboStore-Codex.apk
 
 ## O que vem no download
 - `ComboStore Codex.exe` — Executável portátil para Windows x64 (extração automática em `%LOCALAPPDATA%\ComboStoreCodex`).
