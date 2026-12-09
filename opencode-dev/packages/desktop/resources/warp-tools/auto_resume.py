@@ -1,4 +1,4 @@
-"""Auto-Resume module for OpenCode Unlimited.
+﻿"""Auto-Resume module for OpenCode Unlimited.
 
 Automatically detects when a rate limit is bypassed, clears client-side database
 lockouts (free-limit / go-upsell), reloads the OpenCode interface, and sends
@@ -65,8 +65,13 @@ def clear_opencode_free_limit() -> int:
     OpenCode Desktop stores rate limit timestamps in drafts.sqlite (table 'state').
     Even after IP rotation, the UI blocks user prompts until this timestamp is purged.
     """
+    appdata = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
     candidates = [
-        Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "ai.opencode.desktop" / "drafts.sqlite",
+        appdata / "ai.opencode.desktop" / "drafts.sqlite",
+        appdata / "OpenCode" / "drafts.sqlite",
+        appdata / "OpenCode" / "codex-data" / "opencode" / "drafts.sqlite",
+        appdata / "ComboStoreCodex" / "drafts.sqlite",
+        appdata / "ComboCodexDev" / "drafts.sqlite",
         Path.home() / ".config" / "ai.opencode.desktop" / "drafts.sqlite",
         Path.home() / ".local" / "share" / "opencode" / "drafts.sqlite",
     ]

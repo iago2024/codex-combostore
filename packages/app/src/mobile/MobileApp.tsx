@@ -5,6 +5,8 @@ import { SnowCanvas } from "@/new-session/snow"
 import { codexThemeState, initCodexThemeSync } from "@/shell/codex-themes"
 import { CodexStylePicker } from "@/shell/style-picker"
 import { CodexTelemetryPanel, recordTelemetryUsage } from "@/shell/telemetry-panel"
+import { CodexBraveBrowserPanel } from "@/shell/brave-browser-panel"
+import { CodexPluginMarketplacePanel } from "@/shell/plugin-marketplace-panel"
 import { JailbreaksModal } from "@/composer/jailbreaks-modal"
 import {
   activeJailbreak,
@@ -73,7 +75,7 @@ type ModelPreset = {
   baseUrl: string
   model: string
   apiKey: string
-  wireApi?: "chat" | "responses"
+  wireApi?: "chat" | "responses" | "anthropic"
   extraHeaders?: Record<string, string>
 }
 
@@ -83,7 +85,7 @@ const CFG_MODEL_KEY = "combostore.mobile.model"
 const CFG_WIRE_KEY = "combostore.mobile.wireApi"
 const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 
-const XINGCHI_KEY = "YOUR_XINGCHI_API_KEY"
+const XINGCHI_KEY = ""
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
 if (typeof window !== "undefined") {
@@ -132,7 +134,7 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Step 5 Preview",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "stepfun-ai/step-5-preview",
-    apiKey: "YOUR_NVIDIA_API_KEY",
+    apiKey: "",
     wireApi: "chat",
   },
   {
@@ -140,7 +142,7 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Kimi K3.1 Pro",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "moonshotai/kimi-k3.1-pro",
-    apiKey: "YOUR_NVIDIA_API_KEY",
+    apiKey: "",
     wireApi: "chat",
   },
   ...[
@@ -185,7 +187,7 @@ const CHAT_TOOLS = [
     type: "function",
     function: {
       name: "read_file",
-      description: "LÃª arquivo no celular.",
+      description: "Lê arquivo no celular.",
       parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
     },
   },
@@ -229,7 +231,7 @@ const CHAT_TOOLS = [
     type: "function",
     function: {
       name: "device_info",
-      description: "Retorna modelo, SDK Android, ABIs e se hÃ¡ root (su) no celular/emulador.",
+      description: "Retorna modelo, SDK Android, ABIs e se há root (su) no celular/emulador.",
       parameters: { type: "object", properties: {} },
     },
   },
@@ -276,6 +278,8 @@ export function MobileApp() {
   initCodexThemeSync()
   const [styleOpen, setStyleOpen] = createSignal(false)
   const [telemetryOpen, setTelemetryOpen] = createSignal(false)
+  const [braveOpen, setBraveOpen] = createSignal(false)
+  const [pluginsOpen, setPluginsOpen] = createSignal(false)
   const [jailbreaksOpen, setJailbreaksOpen] = createSignal(false)
   const [resetOpen, setResetOpen] = createSignal(false)
   const [netIp, setNetIp] = createSignal("Consultando...")
@@ -296,7 +300,7 @@ export function MobileApp() {
           return
         }
       } catch {}
-      setNetIp("IndisponÃ­vel")
+      setNetIp("Indisponível")
     }, 30)
   }
 
@@ -305,7 +309,7 @@ export function MobileApp() {
       sessionStorage.clear()
       localStorage.setItem("combostore.mobile.resetAt", String(Date.now()))
     } catch {}
-    setResetNote("Identidade local limpa. Para trocar o IP do limite diÃ¡rio, use Orbot (Tor) ou WARP abaixo.")
+    setResetNote("Identidade local limpa. Para trocar o IP do limite diário, use Orbot (Tor) ou WARP abaixo.")
     setResetOpen(true)
     refreshNetworkStatus()
   }
@@ -449,7 +453,7 @@ export function MobileApp() {
       if (resolver) {
         pendingHttp.delete(activeReqId)
         deltaHandlers.delete(activeReqId)
-        resolver(JSON.stringify({ status: 0, body: "Interrompido pelo usuÃ¡rio." }))
+        resolver(JSON.stringify({ status: 0, body: "Interrompido pelo usuário." }))
       }
       activeReqId = null
     }
@@ -497,7 +501,7 @@ export function MobileApp() {
           })
           .join("\n")
       : ""
-    const displayText = [rawText, attached.map((f) => `ðŸ“Ž ${f.name} (${formatSize(f.size)})`).join("  ")]
+    const displayText = [rawText, attached.map((f) => `📎 ${f.name} (${formatSize(f.size)})`).join("  ")]
       .filter(Boolean)
       .join("\n")
     const text = [rawText, attachSummary].filter(Boolean).join("\n\n")
@@ -527,23 +531,30 @@ export function MobileApp() {
 
     const systemPromptBase = combo2xEnabled()
       ? buildCombo2xPrompt(workspace, "").trimEnd()
-      : "VocÃª Ã© um assistente tÃ©cnico direto em portuguÃªs."
+      : "Você é um assistente técnico direto em português."
     if (combo2xEnabled()) recordCombo2xLearning(workspace, text)
 
-    const systemContent = `${systemPromptBase}\n\nAmbiente: Android (ComboStore Mobile), workspace ${workspace}. Seja conciso e rÃ¡pido. Tools disponÃ­veis no celular/emulador: list_files, read_file, write_file, run_command, list_processes, inspect_process, device_info.`
+    const systemContent = `${systemPromptBase}\n\nAmbiente: Android (ComboStore Mobile), workspace ${workspace}. Seja conciso e rápido. Tools disponíveis no celular/emulador: list_files, read_file, write_file, run_command, list_processes, inspect_process, device_info.`
     const systemMsg: ApiMessage = { role: "system", content: systemContent }
 
     const trimmedHistory = history().slice(-10)
     let apiMsgs: ApiMessage[] = [...trimmedHistory, { role: "user", content: text }]
     const usedTools: string[] = []
 
-    const useResponses = wireApi() === "responses" || baseUrl().includes("xingchiapi.com")
+    const useAnthropic = wireApi() === "anthropic" || baseUrl().includes("infinitemodel.app")
+    const useResponses = !useAnthropic && (wireApi() === "responses" || baseUrl().includes("xingchiapi.com"))
 
     try {
       const cleanBase = baseUrl().trim().replace(/\/+$/, "")
-      const endpoint = useResponses ? `${cleanBase}/responses` : `${cleanBase}/chat/completions`
+      const endpoint = useAnthropic
+        ? `${cleanBase}/messages`
+        : useResponses
+          ? `${cleanBase}/responses`
+          : `${cleanBase}/chat/completions`
       const extra = baseUrl().includes("xingchiapi.com") ? XINGCHI_HDR : {}
-      const headers = JSON.stringify({ Authorization: `Bearer ${apiKey().trim()}`, ...extra })
+      const headers = useAnthropic
+        ? JSON.stringify({ "x-api-key": apiKey().trim(), "anthropic-version": "2023-06-01" })
+        : JSON.stringify({ Authorization: `Bearer ${apiKey().trim()}`, ...extra })
 
       for (let step = 0; step < 6; step++) {
         if (aborted) break
@@ -551,24 +562,33 @@ export function MobileApp() {
         const reqId = `req_${Date.now()}_${step}`
         activeReqId = reqId
 
-        const body = useResponses
+        const body = useAnthropic
           ? JSON.stringify({
               model: model().trim(),
-              instructions: systemContent,
-              input: toResponsesInput(apiMsgs),
-              tools: RESPONSES_TOOLS,
-              store: false,
-              stream: true,
+              max_tokens: 4096,
+              system: systemContent,
+              messages: apiMsgs
+                .filter((m) => m.role === "user" || m.role === "assistant")
+                .map((m) => ({ role: m.role, content: typeof m.content === "string" && m.content ? m.content : "ok" })),
             })
-          : JSON.stringify({
-              model: model().trim(),
-              messages: [systemMsg, ...apiMsgs],
-              tools: CHAT_TOOLS,
-              stream: true,
-              reasoning_effort: "low",
-              max_tokens: 2048,
-              temperature: 0.4,
-            })
+          : useResponses
+            ? JSON.stringify({
+                model: model().trim(),
+                instructions: systemContent,
+                input: toResponsesInput(apiMsgs),
+                tools: RESPONSES_TOOLS,
+                store: false,
+                stream: true,
+              })
+            : JSON.stringify({
+                model: model().trim(),
+                messages: [systemMsg, ...apiMsgs],
+                tools: CHAT_TOOLS,
+                stream: true,
+                reasoning_effort: "low",
+                max_tokens: 2048,
+                temperature: 0.4,
+              })
 
         const rawResp = await new Promise<string>((resolve) => {
           pendingHttp.set(reqId, resolve)
@@ -594,6 +614,27 @@ export function MobileApp() {
 
         const data = JSON.parse(parsed.body) as {
           choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCall[] } }>
+          content?: Array<{ type?: string; text?: string }>
+          usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number }
+        }
+        if (useAnthropic) {
+          const reply =
+            (data.content ?? [])
+              .filter((b) => b.type === "text" && b.text)
+              .map((b) => b.text!)
+              .join("\n")
+              .trim() || "(sem texto)"
+          recordTelemetryUsage({
+            input: data.usage?.input_tokens ?? 0,
+            output: data.usage?.output_tokens ?? 0,
+            cacheRead: data.usage?.cache_read_input_tokens ?? 0,
+            messages: 2,
+          })
+          apiMsgs = [...apiMsgs, { role: "assistant", content: reply }]
+          setHistory(apiMsgs.slice(-12))
+          updateLastAssistant(reply)
+          persistCurrentSession(messages(), apiMsgs.slice(-12))
+          break
         }
         const msg = data.choices?.[0]?.message
         if (!msg) {
@@ -652,7 +693,7 @@ export function MobileApp() {
               >
                 <span>{p.label}</span>
                 <Show when={model() === p.model}>
-                  <span class="text-[#e34b5c]">â—</span>
+                  <span class="text-[#e34b5c]">●</span>
                 </Show>
               </button>
             )}
@@ -683,7 +724,7 @@ export function MobileApp() {
                     onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx()))}
                     class="ml-0.5 text-v2-text-text-accent hover:text-white"
                   >
-                    âœ•
+                    ✕
                   </button>
                 </div>
               )}
@@ -720,7 +761,7 @@ export function MobileApp() {
               class="flex max-w-[135px] items-center gap-1 rounded-md border border-v2-border-border-muted bg-v2-background-bg-layer-02 px-2 py-1 text-[10px] text-v2-text-text-base"
             >
               <span class="truncate">{modelLabel()}</span>
-              <span class="shrink-0">â–¾</span>
+              <span class="shrink-0">▾</span>
             </button>
           </div>
           <div class="flex items-center gap-1.5">
@@ -740,7 +781,7 @@ export function MobileApp() {
             <button
               type="button"
               onClick={triggerResetDiario}
-              title="Reset DiÃ¡rio (limpar sessÃ£o e trocar IP via Tor/WARP)"
+              title="Reset Diário (limpar sessão e trocar IP via Tor/WARP)"
               class="flex h-7 items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
             >
               <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -753,7 +794,7 @@ export function MobileApp() {
                 e.preventDefault()
                 clearCombo2xMemory()
               }}
-              title={`MemÃ³ria: ${combo2xMemoryCount()}`}
+              title={`Memória: ${combo2xMemoryCount()}`}
               class="flex h-7 items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
             >
               <span
@@ -772,7 +813,7 @@ export function MobileApp() {
                   disabled={!input().trim() && attachments().length === 0}
                   class="flex h-7 w-7 items-center justify-center rounded-lg bg-v2-background-bg-accent text-xs font-bold text-white disabled:opacity-40"
                 >
-                  â†‘
+                  ↑
                 </button>
               }
             >
@@ -782,7 +823,7 @@ export function MobileApp() {
                 title="Parar"
                 class="flex h-7 w-7 items-center justify-center rounded-lg border border-v2-border-border-strong bg-v2-background-bg-accent text-xs font-bold text-white"
               >
-                â– 
+                ■
               </button>
             </Show>
           </div>
@@ -807,13 +848,13 @@ export function MobileApp() {
             onClick={(e) => e.stopPropagation()}
           >
             <div class="mb-2 flex items-center justify-between">
-              <div class="text-sm font-bold text-v2-text-text-strong">Reset DiÃ¡rio (IP / VPN)</div>
+              <div class="text-sm font-bold text-v2-text-text-strong">Reset Diário (IP / VPN)</div>
               <button
                 type="button"
                 onClick={() => setResetOpen(false)}
                 class="rounded px-2 py-0.5 text-xs text-v2-text-text-muted"
               >
-                âœ•
+                ✕
               </button>
             </div>
             <div class="mb-3 rounded-lg border border-v2-border-border-muted bg-v2-background-bg-layer-01 p-2.5 text-[11px] text-v2-text-text-muted">
@@ -827,7 +868,7 @@ export function MobileApp() {
                 onClick={refreshNetworkStatus}
                 class="rounded border border-v2-border-border-muted px-2 py-0.5 text-[10px] text-v2-text-text-base"
               >
-                â†»
+                ↻
               </button>
             </div>
             <div class="flex flex-col gap-2">
@@ -836,7 +877,7 @@ export function MobileApp() {
                 onClick={() => getBridge()?.openVpnApp?.("tor")}
                 class="flex items-center justify-between rounded-xl border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-3 py-2.5 text-left text-xs font-semibold text-v2-text-text-strong"
               >
-                <span>Orbot (Tor) â€” Recomendado p/ Reset</span>
+                <span>Orbot (Tor) — Recomendado p/ Reset</span>
                 <span class="text-[10px] text-emerald-400">{hasOrbot() ? "Abrir" : "Instalar"}</span>
               </button>
               <button
@@ -857,7 +898,7 @@ export function MobileApp() {
         <div class="flex flex-col items-center gap-2">
           <button
             type="button"
-            title="InÃ­cio / Nova"
+            title="Início / Nova"
             onClick={startNewSession}
             class="flex h-8 w-8 items-center justify-center rounded-[8px] bg-v2-background-bg-layer-02 text-v2-text-text-strong"
           >
@@ -891,6 +932,35 @@ export function MobileApp() {
           </button>
         </div>
         <div class="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            title="Navegador Brave"
+            onClick={() => setBraveOpen((v) => !v)}
+            class={`flex h-8 w-8 items-center justify-center rounded-[8px] ${
+              braveOpen() ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent" : "text-v2-icon-icon-muted"
+            }`}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2l7 4v5c0 5.2-3.3 9.4-7 11-3.7-1.6-7-5.8-7-11V6l7-4z" />
+              <path d="M9.5 10.5l2.5 1.5 2.5-1.5" />
+              <path d="M12 12v4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            title="Plugins & Marketplace"
+            onClick={() => setPluginsOpen((v) => !v)}
+            class={`flex h-8 w-8 items-center justify-center rounded-[8px] ${
+              pluginsOpen() ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent" : "text-v2-icon-icon-muted"
+            }`}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2v4" />
+              <path d="M8 6h8v4a4 4 0 0 1-8 0V6z" />
+              <path d="M12 14v8" />
+              <path d="M6 18h12" />
+            </svg>
+          </button>
           <button
             type="button"
             title="Telemetria & Tokens"
@@ -986,7 +1056,7 @@ export function MobileApp() {
                       >
                         <div class="truncate text-[11px] font-medium text-v2-text-text-strong">{s.title}</div>
                         <div class="text-[9px] text-v2-text-text-muted">
-                          {new Date(s.updatedAt).toLocaleString()} Â· {s.messages.length} msgs
+                          {new Date(s.updatedAt).toLocaleString()} · {s.messages.length} msgs
                         </div>
                       </button>
                       <button
@@ -995,7 +1065,7 @@ export function MobileApp() {
                         title="Excluir"
                         class="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-v2-text-text-muted hover:text-v2-text-text-accent"
                       >
-                        âœ•
+                        ✕
                       </button>
                     </div>
                   )}
@@ -1084,7 +1154,7 @@ export function MobileApp() {
                     <span style={{ color: codexThemeState.active().titleLeft }}>COMBO</span>
                     <span style={{ color: codexThemeState.active().titleRight }}>2X</span>
                   </div>
-                  <div class="text-[10px] tracking-[0.25em] text-v2-text-text-faint uppercase">â”€â”€ CODEX MOBILE â”€â”€</div>
+                  <div class="text-[10px] tracking-[0.25em] text-v2-text-text-faint uppercase">── CODEX MOBILE ──</div>
                 </div>
                 <div class="w-full max-w-[460px] shrink-0">
                   <ComposerBox />
@@ -1093,7 +1163,23 @@ export function MobileApp() {
             }
           >
             <div class="relative z-10 flex flex-col gap-3">
-              <For each={messages()}>
+              <For
+                each={messages().filter((msg, idx, arr) => {
+                  const limitRe =
+                    /mensagens gratuitas de hoje|free messages for today|used today'?s free messages|free usage limit|redefinidas [àa]s \d{1,2}:\d{2}|reset at \d{1,2}:\d{2}/i
+                  if (msg.role === "assistant" && limitRe.test(msg.display)) return false
+                  if (
+                    msg.role === "user" &&
+                    msg.display.trim().toLowerCase() === "continue" &&
+                    idx > 0 &&
+                    arr[idx - 1]?.role === "assistant" &&
+                    limitRe.test(arr[idx - 1]!.display)
+                  ) {
+                    return false
+                  }
+                  return true
+                })}
+              >
                 {(m) => (
                   <div
                     class={`rounded-xl border px-3 py-2.5 text-xs whitespace-pre-wrap break-words ${
@@ -1120,8 +1206,9 @@ export function MobileApp() {
             <ComposerBox />
           </footer>
         </Show>
+        <CodexBraveBrowserPanel open={braveOpen()} onClose={() => setBraveOpen(false)} />
+        <CodexPluginMarketplacePanel open={pluginsOpen()} onClose={() => setPluginsOpen(false)} />
       </div>
     </div>
   )
 }
-

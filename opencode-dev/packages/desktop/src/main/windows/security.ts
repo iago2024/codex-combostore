@@ -1,4 +1,4 @@
-import type { BrowserWindow, Session } from "electron"
+﻿import type { BrowserWindow, Session } from "electron"
 import { SidecarCredentials } from "../service/sidecar-credentials"
 import { addRendererHeaders, hasHeader, upsertHeader } from "./headers"
 import { isRendererUrl } from "./scheme"
@@ -89,6 +89,14 @@ export function wireNavigationPolicy(win: BrowserWindow, openExternalURL: (url: 
     if (isRendererUrl(url)) return
     event.preventDefault()
     openExternalURL(url)
+  })
+  win.webContents.on("did-attach-webview", (_event, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith("http://") || url.startsWith("https://")) {
+        void contents.loadURL(url)
+      }
+      return { action: "deny" }
+    })
   })
 }
 

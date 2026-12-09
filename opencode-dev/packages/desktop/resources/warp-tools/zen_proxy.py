@@ -1,4 +1,4 @@
-"""Local HTTP/CONNECT proxy that routes through the selected egress route."""
+﻿"""Local HTTP/CONNECT proxy that routes through the selected egress route."""
 
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ PINNED_HOSTS = {
 PROXY_LOG_FILE = LANE_DIR / "proxy.log"
 PROXY_STATUS_FILE = LANE_DIR / "proxy_status.json"
 FALLBACK_FLAG = LANE_DIR / "fallback.flag"
+ROTATION_EPOCH_FILE = LANE_DIR / "rotation_epoch"
 
 # Three quick attempts beat one long stall: OpenCode shows a network error long
 # before a 12-second connect timeout per address finishes.
@@ -444,6 +445,13 @@ def _drain_client(sock: socket.socket, seconds: float = 0.25) -> None:
         pass
 
 
+def _read_rotation_epoch() -> str:
+    try:
+        return ROTATION_EPOCH_FILE.read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
 def _relay(
     a: socket.socket,
     b: socket.socket,
@@ -455,6 +463,7 @@ def _relay(
     sockets = [a, b]
     closed = set()
     seen_data = set()
+    start_epoch = _read_rotation_epoch()
     for s in (a, b):
         try:
             s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
@@ -476,7 +485,11 @@ def _relay(
     last_active = time.monotonic()
     try:
         while sockets:
-            readable, _, exceptional = select.select(sockets, [], sockets, 5.0)
+            if _read_rotation_epoch() != start_epoch:
+                break
+            readable, _, exceptional = select.select(sockets, [], sockets, 1.0)
+            if _read_rotation_epoch() != start_epoch:
+                break
             if exceptional:
                 break
             if not readable:

@@ -1,4 +1,4 @@
-"""Zen Hop for Windows: manual identity rotation for WARP, Tor, or Custom Proxy."""
+﻿"""Zen Hop for Windows: manual identity rotation for WARP, Tor, or Custom Proxy."""
 
 from __future__ import annotations
 
@@ -18,6 +18,13 @@ from ouc_common import (
 
 
 def _clear_limit() -> None:
+    try:
+        import time
+        from ouc_common import LANE_DIR
+        LANE_DIR.mkdir(parents=True, exist_ok=True)
+        (LANE_DIR / "rotation_epoch").write_text(f"{time.time():.6f}", encoding="utf-8")
+    except Exception:
+        pass
     try:
         from auto_resume import clear_opencode_free_limit
         clear_opencode_free_limit()

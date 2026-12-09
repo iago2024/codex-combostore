@@ -1,4 +1,4 @@
-import type { SessionMessageInfo } from "@opencode/client/promise"
+﻿import type { SessionMessageInfo } from "@opencode/client/promise"
 import { DialogFooter, DialogHeader, DialogTitleGroup, Dialog } from "@opencode/ui/dialog"
 import { Button } from "@opencode/ui/button"
 import { useNavigate } from "@solidjs/router"
@@ -126,10 +126,34 @@ export function createTimelineController(input: {
     ),
   )
 
+const DAILY_LIMIT_MSG_RE =
+  /mensagens gratuitas de hoje|free messages for today|used today'?s free messages|free usage limit|redefinidas [àa]s \d{1,2}:\d{2}|reset at \d{1,2}:\d{2}/i
+
   // A handoff projects after visibility: its prompt commits any staged revert, so the boundary does not hide it.
-  const projectedMessages = createMemo(() =>
-    applyTimelineMessageHandoff(visibleMessages(), handoffItem()!.value, input.session.data.info()),
-  )
+  const projectedMessages = createMemo(() => {
+    const raw = applyTimelineMessageHandoff(visibleMessages(), handoffItem()!.value, input.session.data.info())
+    const hiddenIds = new Set<string>()
+    for (let i = 0; i < raw.length; i++) {
+      const m = raw[i]
+      if (m.type !== "assistant") continue
+      const partsText = data.session.part
+        .list(m.id)
+        .map((p) => (p.type === "text" ? p.text : ""))
+        .join("\n")
+      const errText =
+        (m.error as { data?: { message?: string }; message?: string } | undefined)?.data?.message ??
+        (m.error as { message?: string } | undefined)?.message ??
+        ""
+      if (DAILY_LIMIT_MSG_RE.test(`${partsText}\n${errText}`)) {
+        hiddenIds.add(m.id)
+        const next = raw[i + 1]
+        if (next && next.type === "user" && next.text.trim().toLowerCase() === "continue" && !next.files?.length) {
+          hiddenIds.add(next.id)
+        }
+      }
+    }
+    return hiddenIds.size > 0 ? raw.filter((m) => !hiddenIds.has(m.id)) : raw
+  })
 
   // Inputs that wait behind the active turn. A starting steer opens the next turn instead, so the turn before it
   // stays finished, as it will once the steer is delivered.

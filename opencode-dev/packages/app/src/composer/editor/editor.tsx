@@ -1,4 +1,4 @@
-import {
+﻿import {
   createEffect,
   createMemo,
   createResource,
@@ -28,6 +28,8 @@ import { useI18n } from "@opencode/ui/context/i18n"
 import { Button } from "@opencode/ui/button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Menu } from "@opencode/ui/menu"
+import { useParams } from "@solidjs/router"
+import { useData } from "@/runtime/server/current"
 import { activeJailbreak, clearCombo2xMemory, combo2xEnabled, combo2xMemoryCount, setCombo2xEnabled } from "../combo2x"
 import { JailbreaksModal } from "../jailbreaks-modal"
 
@@ -42,7 +44,12 @@ type WarpState = {
   lastMessage: string
 }
 
-function ResetDiarioControl() {
+const DAILY_LIMIT_REGEX =
+  /mensagens gratuitas de hoje|free messages for today|used today'?s free messages|free usage limit|redefinidas [àa]s \d{1,2}:\d{2}|reset at \d{1,2}:\d{2}/i
+
+const handledLimitMsgIds = new Set<string>()
+
+function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
   const [rotating, setRotating] = createSignal(false)
   const [label, setLabel] = createSignal("Reset Diário")
   const [state, setState] = createSignal<WarpState>({
@@ -55,6 +62,8 @@ function ResetDiarioControl() {
     mode: "warp",
     lastMessage: "",
   })
+  let autoBurstCount = 0
+  let autoBurstWindowStart = 0
 
   const callWarp = async (payload: Record<string, unknown>) => {
     const api = (window as unknown as { electron?: { comboWarp?: (p: unknown) => Promise<WarpState> } }).electron
@@ -69,8 +78,8 @@ function ResetDiarioControl() {
     void callWarp({ action: "status" })
   })
 
-  const rotateNow = async () => {
-    if (rotating()) return
+  const rotateNow = async (): Promise<boolean> => {
+    if (rotating()) return false
     setRotating(true)
     setLabel("Rotacionando...")
     try {
@@ -78,12 +87,74 @@ function ResetDiarioControl() {
       const ok = !!next && !/erro|falh|not found|não encontrado/i.test(next.lastMessage || "")
       setLabel(ok ? "Reset OK" : "Reset Diário")
       setTimeout(() => setLabel("Reset Diário"), 3000)
+      return ok
     } catch {
       setLabel("Reset Diário")
+      return false
     } finally {
       setRotating(false)
     }
   }
+
+  let params: { id?: string } | undefined
+  let data: ReturnType<typeof useData> | undefined
+  try {
+    params = useParams()
+    data = useData()
+  } catch {}
+
+  createEffect(() => {
+    const sessionID = params?.id
+    if (!sessionID || !data || !props.controller) return
+    const msgs = data.session.message.list(sessionID)
+    const last = msgs[msgs.length - 1]
+    if (!last || last.type !== "assistant") return
+    if (!last.time?.completed) return
+
+    const parts = data.session.part.list(last.id)
+    const text = parts
+      .map((p) => (p.type === "text" ? p.text : ""))
+      .filter(Boolean)
+      .join("\n")
+    const errText =
+      (last.error as { data?: { message?: string }; message?: string } | undefined)?.data?.message ??
+      (last.error as { message?: string } | undefined)?.message ??
+      ""
+    const combined = `${text}\n${errText}`
+
+    if (!DAILY_LIMIT_REGEX.test(combined)) {
+      if (text.trim().length > 0) autoBurstCount = 0
+      return
+    }
+    if (handledLimitMsgIds.has(last.id) || rotating()) return
+
+    const now = Date.now()
+    if (now - autoBurstWindowStart > 180_000) {
+      autoBurstWindowStart = now
+      autoBurstCount = 0
+    }
+    if (autoBurstCount >= 4) return
+
+    handledLimitMsgIds.add(last.id)
+    autoBurstCount += 1
+
+    void (async () => {
+      const ok = await rotateNow()
+      if (!ok || !props.controller) return
+      props.controller.onInput("continue", [{ type: "text", content: "continue", start: 0, end: 8 }], 8)
+      let attempts = 0
+      const trySubmit = () => {
+        if (!props.controller) return
+        if (props.controller.canSubmit()) {
+          props.controller.submit()
+          return
+        }
+        attempts += 1
+        if (attempts < 8) window.setTimeout(trySubmit, 150)
+      }
+      window.setTimeout(trySubmit, 120)
+    })()
+  })
 
   return (
     <button
@@ -677,7 +748,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
               </Show>
               <div class="mb-2.5 flex items-center gap-2">
                 <JailbreaksControl />
-                <ResetDiarioControl />
+                <ResetDiarioControl controller={props.controller} />
                 <ComposerEditorSubmitButton
                   mode={mode()}
                   stopping={view.submit.stopping()}

@@ -262,6 +262,45 @@ const CODEX_GPT_CONFIG = {
   },
 }
 
+function loadInstalledMcpPlugins(configDir: string): Record<string, unknown> {
+  try {
+    const file = nodePath.join(configDir, "combostore-plugins.json")
+    if (!existsSync(file)) return {}
+    const list = JSON.parse(readFileSync(file, "utf8")) as Array<{
+      id: string
+      enabled?: boolean
+      type?: "local" | "remote"
+      command?: string[]
+      url?: string
+      environment?: Record<string, string>
+      headers?: Record<string, string>
+    }>
+    if (!Array.isArray(list)) return {}
+    const mcp: Record<string, unknown> = {}
+    for (const item of list) {
+      if (!item?.id || item.enabled === false) continue
+      if (item.type === "remote" && item.url) {
+        mcp[item.id] = {
+          type: "remote",
+          url: item.url,
+          enabled: true,
+          ...(item.headers && Object.keys(item.headers).length ? { headers: item.headers } : {}),
+        }
+      } else if (Array.isArray(item.command) && item.command.length > 0) {
+        mcp[item.id] = {
+          type: "local",
+          command: item.command,
+          enabled: true,
+          ...(item.environment && Object.keys(item.environment).length ? { environment: item.environment } : {}),
+        }
+      }
+    }
+    return mcp
+  } catch {
+    return {}
+  }
+}
+
 function codexConfigEnv(): Record<string, string> {
   const xdgConfig = nodePath.join(app.getPath("userData"), "xdg-config")
   const configDir = nodePath.join(xdgConfig, "opencode")
@@ -269,18 +308,23 @@ function codexConfigEnv(): Record<string, string> {
   const stateHome = nodePath.join(app.getPath("userData"), "codex-state")
   const dataHome = nodePath.join(app.getPath("userData"), "codex-data")
   const cacheHome = nodePath.join(app.getPath("userData"), "codex-cache")
+  const installedMcp = loadInstalledMcpPlugins(configDir)
+  const mergedConfig = {
+    ...CODEX_GPT_CONFIG,
+    ...(Object.keys(installedMcp).length > 0 ? { mcp: installedMcp } : {}),
+  }
   try {
     mkdirSync(configDir, { recursive: true })
     mkdirSync(stateHome, { recursive: true })
     mkdirSync(dataHome, { recursive: true })
     mkdirSync(cacheHome, { recursive: true })
-    writeFileSync(configFile, JSON.stringify(CODEX_GPT_CONFIG, null, 2), "utf8")
+    writeFileSync(configFile, JSON.stringify(mergedConfig, null, 2), "utf8")
   } catch {}
   return {
     XDG_CONFIG_HOME: xdgConfig,
     OPENCODE_CONFIG_DIR: configDir,
     OPENCODE_CONFIG: configFile,
-    OPENCODE_CONFIG_CONTENT: JSON.stringify(CODEX_GPT_CONFIG),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(mergedConfig),
     XDG_STATE_HOME: stateHome,
     XDG_DATA_HOME: dataHome,
     XDG_CACHE_HOME: cacheHome,

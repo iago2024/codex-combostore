@@ -1,10 +1,12 @@
-import { createSignal, For, Show } from "solid-js"
+﻿import { createSignal, For, Show } from "solid-js"
 import csLogo from "@/assets/cs-logo.png"
 import { SpotifyPlayer } from "@/shell/spotify-player"
 import { SnowCanvas } from "@/new-session/snow"
 import { codexThemeState, initCodexThemeSync } from "@/shell/codex-themes"
 import { CodexStylePicker } from "@/shell/style-picker"
-import { CodexTelemetryPanel } from "@/shell/telemetry-panel"
+import { CodexTelemetryPanel, recordTelemetryUsage } from "@/shell/telemetry-panel"
+import { CodexBraveBrowserPanel } from "@/shell/brave-browser-panel"
+import { CodexPluginMarketplacePanel } from "@/shell/plugin-marketplace-panel"
 import { JailbreaksModal } from "@/composer/jailbreaks-modal"
 import {
   activeJailbreak,
@@ -28,6 +30,8 @@ type ComboAndroidApi = {
   pickAnyFiles?: () => void
   httpPostAsync: (reqId: string, url: string, headersJson: string, body: string) => void
   httpAbort: (reqId: string) => void
+  networkStatus?: () => string
+  openVpnApp?: (kind: "tor" | "warp") => boolean
 }
 
 type AttachedFile = {
@@ -71,7 +75,7 @@ type ModelPreset = {
   baseUrl: string
   model: string
   apiKey: string
-  wireApi?: "chat" | "responses"
+  wireApi?: "chat" | "responses" | "anthropic"
   extraHeaders?: Record<string, string>
 }
 
@@ -81,9 +85,12 @@ const CFG_MODEL_KEY = "combostore.mobile.model"
 const CFG_WIRE_KEY = "combostore.mobile.wireApi"
 const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 
-const XINGCHI_KEY = "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391"
+const XINGCHI_KEY = ""
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
+if (typeof window !== "undefined") {
+  ;(window as unknown as { __comboMobileGptKey?: string }).__comboMobileGptKey = XINGCHI_KEY
+}
 
 const PRESETS: ModelPreset[] = [
   {
@@ -96,11 +103,38 @@ const PRESETS: ModelPreset[] = [
     extraHeaders: XINGCHI_HDR,
   },
   {
+    id: "deepseek-v4.1-flash-free",
+    label: "Zen / DeepSeek V4.1 Flash (Free)",
+    baseUrl: "https://opencode.ai/zen/v1",
+    model: "deepseek-v4.1-flash-free",
+    apiKey: "public",
+    wireApi: "chat",
+    extraHeaders: XINGCHI_HDR,
+  },
+  {
+    id: "deepseek-v4-flash-free",
+    label: "Zen / DeepSeek V4 Flash (Free)",
+    baseUrl: "https://opencode.ai/zen/v1",
+    model: "deepseek-v4-flash-free",
+    apiKey: "public",
+    wireApi: "chat",
+    extraHeaders: XINGCHI_HDR,
+  },
+  {
+    id: "hy4-flash-free",
+    label: "Zen / HY4 Flash (Free)",
+    baseUrl: "https://opencode.ai/zen/v1",
+    model: "hy4-flash-free",
+    apiKey: "public",
+    wireApi: "chat",
+    extraHeaders: XINGCHI_HDR,
+  },
+  {
     id: "step5",
     label: "Nvidia / Step 5 Preview",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "stepfun-ai/step-5-preview",
-    apiKey: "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",
+    apiKey: "",
     wireApi: "chat",
   },
   {
@@ -108,7 +142,7 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Kimi K3.1 Pro",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "moonshotai/kimi-k3.1-pro",
-    apiKey: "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",
+    apiKey: "",
     wireApi: "chat",
   },
   ...[
@@ -244,7 +278,41 @@ export function MobileApp() {
   initCodexThemeSync()
   const [styleOpen, setStyleOpen] = createSignal(false)
   const [telemetryOpen, setTelemetryOpen] = createSignal(false)
+  const [braveOpen, setBraveOpen] = createSignal(false)
+  const [pluginsOpen, setPluginsOpen] = createSignal(false)
   const [jailbreaksOpen, setJailbreaksOpen] = createSignal(false)
+  const [resetOpen, setResetOpen] = createSignal(false)
+  const [netIp, setNetIp] = createSignal("Consultando...")
+  const [hasOrbot, setHasOrbot] = createSignal(false)
+  const [hasWarp, setHasWarp] = createSignal(false)
+  const [resetNote, setResetNote] = createSignal("")
+
+  const refreshNetworkStatus = () => {
+    setNetIp("Consultando...")
+    window.setTimeout(() => {
+      try {
+        const raw = getBridge()?.networkStatus?.()
+        if (raw) {
+          const d = JSON.parse(raw) as { ip?: string; hasOrbot?: boolean; hasWarp?: boolean }
+          setNetIp(d.ip || "Sem resposta")
+          setHasOrbot(!!d.hasOrbot)
+          setHasWarp(!!d.hasWarp)
+          return
+        }
+      } catch {}
+      setNetIp("Indisponível")
+    }, 30)
+  }
+
+  const triggerResetDiario = () => {
+    try {
+      sessionStorage.clear()
+      localStorage.setItem("combostore.mobile.resetAt", String(Date.now()))
+    } catch {}
+    setResetNote("Identidade local limpa. Para trocar o IP do limite diário, use Orbot (Tor) ou WARP abaixo.")
+    setResetOpen(true)
+    refreshNetworkStatus()
+  }
   const bridge = (window as unknown as { ComboAndroid: ComboAndroidApi }).ComboAndroid
   const workspace = bridge.getWorkspacePath()
 
@@ -473,13 +541,20 @@ export function MobileApp() {
     let apiMsgs: ApiMessage[] = [...trimmedHistory, { role: "user", content: text }]
     const usedTools: string[] = []
 
-    const useResponses = wireApi() === "responses" || baseUrl().includes("xingchiapi.com")
+    const useAnthropic = wireApi() === "anthropic" || baseUrl().includes("infinitemodel.app")
+    const useResponses = !useAnthropic && (wireApi() === "responses" || baseUrl().includes("xingchiapi.com"))
 
     try {
       const cleanBase = baseUrl().trim().replace(/\/+$/, "")
-      const endpoint = useResponses ? `${cleanBase}/responses` : `${cleanBase}/chat/completions`
+      const endpoint = useAnthropic
+        ? `${cleanBase}/messages`
+        : useResponses
+          ? `${cleanBase}/responses`
+          : `${cleanBase}/chat/completions`
       const extra = baseUrl().includes("xingchiapi.com") ? XINGCHI_HDR : {}
-      const headers = JSON.stringify({ Authorization: `Bearer ${apiKey().trim()}`, ...extra })
+      const headers = useAnthropic
+        ? JSON.stringify({ "x-api-key": apiKey().trim(), "anthropic-version": "2023-06-01" })
+        : JSON.stringify({ Authorization: `Bearer ${apiKey().trim()}`, ...extra })
 
       for (let step = 0; step < 6; step++) {
         if (aborted) break
@@ -487,24 +562,33 @@ export function MobileApp() {
         const reqId = `req_${Date.now()}_${step}`
         activeReqId = reqId
 
-        const body = useResponses
+        const body = useAnthropic
           ? JSON.stringify({
               model: model().trim(),
-              instructions: systemContent,
-              input: toResponsesInput(apiMsgs),
-              tools: RESPONSES_TOOLS,
-              store: false,
-              stream: true,
+              max_tokens: 4096,
+              system: systemContent,
+              messages: apiMsgs
+                .filter((m) => m.role === "user" || m.role === "assistant")
+                .map((m) => ({ role: m.role, content: typeof m.content === "string" && m.content ? m.content : "ok" })),
             })
-          : JSON.stringify({
-              model: model().trim(),
-              messages: [systemMsg, ...apiMsgs],
-              tools: CHAT_TOOLS,
-              stream: true,
-              reasoning_effort: "low",
-              max_tokens: 2048,
-              temperature: 0.4,
-            })
+          : useResponses
+            ? JSON.stringify({
+                model: model().trim(),
+                instructions: systemContent,
+                input: toResponsesInput(apiMsgs),
+                tools: RESPONSES_TOOLS,
+                store: false,
+                stream: true,
+              })
+            : JSON.stringify({
+                model: model().trim(),
+                messages: [systemMsg, ...apiMsgs],
+                tools: CHAT_TOOLS,
+                stream: true,
+                reasoning_effort: "low",
+                max_tokens: 2048,
+                temperature: 0.4,
+              })
 
         const rawResp = await new Promise<string>((resolve) => {
           pendingHttp.set(reqId, resolve)
@@ -530,6 +614,27 @@ export function MobileApp() {
 
         const data = JSON.parse(parsed.body) as {
           choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCall[] } }>
+          content?: Array<{ type?: string; text?: string }>
+          usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number }
+        }
+        if (useAnthropic) {
+          const reply =
+            (data.content ?? [])
+              .filter((b) => b.type === "text" && b.text)
+              .map((b) => b.text!)
+              .join("\n")
+              .trim() || "(sem texto)"
+          recordTelemetryUsage({
+            input: data.usage?.input_tokens ?? 0,
+            output: data.usage?.output_tokens ?? 0,
+            cacheRead: data.usage?.cache_read_input_tokens ?? 0,
+            messages: 2,
+          })
+          apiMsgs = [...apiMsgs, { role: "assistant", content: reply }]
+          setHistory(apiMsgs.slice(-12))
+          updateLastAssistant(reply)
+          persistCurrentSession(messages(), apiMsgs.slice(-12))
+          break
         }
         const msg = data.choices?.[0]?.message
         if (!msg) {
@@ -540,6 +645,9 @@ export function MobileApp() {
         const calls = msg.tool_calls ?? []
         if (calls.length === 0) {
           const reply = (msg.content ?? "").trim() || "(sem texto)"
+          const estIn = Math.max(1, Math.round(JSON.stringify(apiMsgs).length / 4))
+          const estOut = Math.max(1, Math.round(reply.length / 4))
+          recordTelemetryUsage({ input: estIn, output: estOut, messages: 2 })
           apiMsgs = [...apiMsgs, { role: "assistant", content: reply }]
           setHistory(apiMsgs.slice(-12))
           updateLastAssistant(reply, usedTools.length ? [...usedTools] : undefined)
@@ -603,9 +711,9 @@ export function MobileApp() {
         </div>
       </Show>
 
-      <div class="rounded-xl border border-v2-border-border-base bg-v2-background-bg-layer-01 p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
+      <div class="rounded-xl border border-v2-border-border-base bg-v2-background-bg-layer-01 p-2 shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
         <Show when={attachments().length > 0}>
-          <div class="mb-2 flex flex-wrap gap-1.5">
+          <div class="mb-1.5 flex flex-wrap gap-1.5">
             <For each={attachments()}>
               {(file, idx) => (
                 <div class="flex items-center gap-1.5 rounded-md border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-2 py-1 text-[10px] text-v2-text-text-strong">
@@ -624,7 +732,7 @@ export function MobileApp() {
           </div>
         </Show>
         <textarea
-          rows={messages().length === 0 ? 3 : 2}
+          rows={1}
           value={input()}
           onInput={(e) => setInput(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -634,9 +742,9 @@ export function MobileApp() {
             }
           }}
           placeholder="Ask anything on your phone..."
-          class="w-full resize-none bg-transparent text-xs text-v2-text-text-strong placeholder-v2-text-text-faint outline-none"
+          class="min-h-[26px] max-h-[84px] w-full resize-none bg-transparent py-0.5 text-xs text-v2-text-text-strong placeholder-v2-text-text-faint outline-none"
         />
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
           <div class="flex items-center gap-1.5">
             <button
               type="button"
@@ -661,7 +769,7 @@ export function MobileApp() {
               type="button"
               onClick={() => setJailbreaksOpen(true)}
               title={activeJailbreak() ? `Jailbreak: ${activeJailbreak()!.title}` : "Escolher jailbreak"}
-              class="flex h-7 max-w-[110px] items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
+              class="flex h-7 max-w-[96px] items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
             >
               <span
                 class={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
@@ -669,6 +777,15 @@ export function MobileApp() {
                 }`}
               />
               <span class="truncate">{activeJailbreak() ? activeJailbreak()!.title : "Jailbreaks"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={triggerResetDiario}
+              title="Reset Diário (limpar sessão e trocar IP via Tor/WARP)"
+              class="flex h-7 items-center gap-1 rounded-full border border-v2-border-border-base bg-v2-background-bg-deep px-2 text-[10px] font-medium text-v2-text-text-base"
+            >
+              <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>Reset</span>
             </button>
             <button
               type="button"
@@ -717,10 +834,64 @@ export function MobileApp() {
 
   return (
     <div class="relative flex h-dvh w-screen overflow-hidden bg-v2-background-bg-deep text-v2-text-text-base">
-      <SpotifyPlayer topClass="top-12 right-3" />
+      <SpotifyPlayer topClass="top-1.5 right-3" />
       <CodexStylePicker open={styleOpen()} onClose={() => setStyleOpen(false)} />
       <CodexTelemetryPanel open={telemetryOpen()} onClose={() => setTelemetryOpen(false)} />
       <JailbreaksModal open={jailbreaksOpen()} onClose={() => setJailbreaksOpen(false)} />
+      <Show when={resetOpen()}>
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setResetOpen(false)}
+        >
+          <div
+            class="w-full max-w-[360px] rounded-2xl border border-v2-border-border-strong bg-v2-background-bg-deep p-4 shadow-[0_20px_60px_rgba(0,0,0,0.9)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div class="mb-2 flex items-center justify-between">
+              <div class="text-sm font-bold text-v2-text-text-strong">Reset Diário (IP / VPN)</div>
+              <button
+                type="button"
+                onClick={() => setResetOpen(false)}
+                class="rounded px-2 py-0.5 text-xs text-v2-text-text-muted"
+              >
+                ✕
+              </button>
+            </div>
+            <div class="mb-3 rounded-lg border border-v2-border-border-muted bg-v2-background-bg-layer-01 p-2.5 text-[11px] text-v2-text-text-muted">
+              {resetNote()}
+            </div>
+            <div class="mb-3 flex items-center justify-between rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-01 px-3 py-2 text-[11px]">
+              <span class="text-v2-text-text-muted">IP atual:</span>
+              <span class="font-mono font-bold text-v2-text-text-accent">{netIp()}</span>
+              <button
+                type="button"
+                onClick={refreshNetworkStatus}
+                class="rounded border border-v2-border-border-muted px-2 py-0.5 text-[10px] text-v2-text-text-base"
+              >
+                ↻
+              </button>
+            </div>
+            <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => getBridge()?.openVpnApp?.("tor")}
+                class="flex items-center justify-between rounded-xl border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-3 py-2.5 text-left text-xs font-semibold text-v2-text-text-strong"
+              >
+                <span>Orbot (Tor) — Recomendado p/ Reset</span>
+                <span class="text-[10px] text-emerald-400">{hasOrbot() ? "Abrir" : "Instalar"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => getBridge()?.openVpnApp?.("warp")}
+                class="flex items-center justify-between rounded-xl border border-v2-border-border-base bg-v2-background-bg-layer-01 px-3 py-2.5 text-left text-xs font-medium text-v2-text-text-base"
+              >
+                <span>1.1.1.1 (Cloudflare WARP)</span>
+                <span class="text-[10px] text-v2-text-text-muted">{hasWarp() ? "Abrir" : "Instalar"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </Show>
 
       {/* Codex Left Icon Rail */}
       <nav class="z-30 flex w-11 shrink-0 flex-col items-center justify-between border-r border-v2-border-border-muted bg-v2-background-bg-deep py-2.5 select-none">
@@ -761,6 +932,35 @@ export function MobileApp() {
           </button>
         </div>
         <div class="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            title="Navegador Brave"
+            onClick={() => setBraveOpen((v) => !v)}
+            class={`flex h-8 w-8 items-center justify-center rounded-[8px] ${
+              braveOpen() ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent" : "text-v2-icon-icon-muted"
+            }`}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2l7 4v5c0 5.2-3.3 9.4-7 11-3.7-1.6-7-5.8-7-11V6l7-4z" />
+              <path d="M9.5 10.5l2.5 1.5 2.5-1.5" />
+              <path d="M12 12v4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            title="Plugins & Marketplace"
+            onClick={() => setPluginsOpen((v) => !v)}
+            class={`flex h-8 w-8 items-center justify-center rounded-[8px] ${
+              pluginsOpen() ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent" : "text-v2-icon-icon-muted"
+            }`}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2v4" />
+              <path d="M8 6h8v4a4 4 0 0 1-8 0V6z" />
+              <path d="M12 14v8" />
+              <path d="M6 18h12" />
+            </svg>
+          </button>
           <button
             type="button"
             title="Telemetria & Tokens"
@@ -820,22 +1020,6 @@ export function MobileApp() {
               <div class="text-xs font-bold tracking-[0.18em] text-v2-text-text-strong">COMBO 2X</div>
               <div class="text-[9px] tracking-[0.2em] text-v2-text-text-muted">CODEX MOBILE</div>
             </div>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={startNewSession}
-              class="rounded-full border border-v2-border-border-base bg-v2-background-bg-layer-01 px-2.5 py-1 text-[10px] text-v2-text-text-base"
-            >
-              Nova
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowConfig((v) => !v)}
-              class="rounded-full border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-2.5 py-1 text-[10px] font-semibold text-v2-text-text-accent"
-            >
-              API
-            </button>
           </div>
         </header>
 
@@ -949,12 +1133,12 @@ export function MobileApp() {
           <Show
             when={messages().length > 0}
             fallback={
-              <div class="relative z-10 flex h-full flex-col items-center justify-center gap-5 px-2">
-                <div class="flex flex-col items-center gap-2.5 text-center">
+              <div class="relative z-10 flex h-full flex-col items-center justify-between gap-2 px-2 pb-1">
+                <div class="flex flex-1 flex-col items-center justify-center gap-2 text-center">
                   <div
                     style={{
-                      width: "84px",
-                      height: "84px",
+                      width: "76px",
+                      height: "76px",
                       "box-shadow": `0 0 28px ${codexThemeState.active().logoGlow}, 0 0 0 2px ${codexThemeState.active().logoRing}`,
                     }}
                     class="flex items-center justify-center overflow-hidden rounded-full bg-black"
@@ -966,20 +1150,36 @@ export function MobileApp() {
                       class="h-full w-full scale-100 object-cover object-center"
                     />
                   </div>
-                  <div class="flex items-center gap-2 text-2xl font-black tracking-[0.2em]">
+                  <div class="flex items-center gap-2 text-xl font-black tracking-[0.2em]">
                     <span style={{ color: codexThemeState.active().titleLeft }}>COMBO</span>
                     <span style={{ color: codexThemeState.active().titleRight }}>2X</span>
                   </div>
                   <div class="text-[10px] tracking-[0.25em] text-v2-text-text-faint uppercase">── CODEX MOBILE ──</div>
                 </div>
-                <div class="w-full max-w-[440px]">
+                <div class="w-full max-w-[460px] shrink-0">
                   <ComposerBox />
                 </div>
               </div>
             }
           >
             <div class="relative z-10 flex flex-col gap-3">
-              <For each={messages()}>
+              <For
+                each={messages().filter((msg, idx, arr) => {
+                  const limitRe =
+                    /mensagens gratuitas de hoje|free messages for today|used today'?s free messages|free usage limit|redefinidas [àa]s \d{1,2}:\d{2}|reset at \d{1,2}:\d{2}/i
+                  if (msg.role === "assistant" && limitRe.test(msg.display)) return false
+                  if (
+                    msg.role === "user" &&
+                    msg.display.trim().toLowerCase() === "continue" &&
+                    idx > 0 &&
+                    arr[idx - 1]?.role === "assistant" &&
+                    limitRe.test(arr[idx - 1]!.display)
+                  ) {
+                    return false
+                  }
+                  return true
+                })}
+              >
                 {(m) => (
                   <div
                     class={`rounded-xl border px-3 py-2.5 text-xs whitespace-pre-wrap break-words ${
@@ -1006,6 +1206,8 @@ export function MobileApp() {
             <ComposerBox />
           </footer>
         </Show>
+        <CodexBraveBrowserPanel open={braveOpen()} onClose={() => setBraveOpen(false)} />
+        <CodexPluginMarketplacePanel open={pluginsOpen()} onClose={() => setPluginsOpen(false)} />
       </div>
     </div>
   )

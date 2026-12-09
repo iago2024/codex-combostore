@@ -34,4 +34,5 @@ contextBridge.exposeInMainWorld("electron", {
   comboJailbreaks: (endpoint: string) => ipcRenderer.invoke("combostore:jailbreaks", endpoint),
   comboGptUsage: () => ipcRenderer.invoke("combostore:gpt-usage"),
   comboClaudeUsage: () => ipcRenderer.invoke("combostore:claude-usage"),
+  comboPlugins: (payload: unknown) => ipcRenderer.invoke("combostore:plugins", payload),
 })

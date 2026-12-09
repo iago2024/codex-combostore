@@ -1,9 +1,11 @@
-import { Title } from "@solidjs/meta"
+﻿import { Title } from "@solidjs/meta"
 import { useNavigate } from "@solidjs/router"
 import { createEffect, createMemo, createSignal, Show, Suspense, type ParentProps } from "solid-js"
 import { initCodexThemeSync } from "./codex-themes"
 import { CodexStylePicker } from "./style-picker"
 import { CodexTelemetryPanel, registerTelemetrySource } from "./telemetry-panel"
+import { CodexBraveBrowserPanel } from "./brave-browser-panel"
+import { CodexPluginMarketplacePanel } from "./plugin-marketplace-panel"
 import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import { SnowCanvas } from "@/new-session/snow"
@@ -140,6 +142,19 @@ function CodexIconRail() {
   const command = useCommand()
   const [styleOpen, setStyleOpen] = createSignal(false)
   const [telemetryOpen, setTelemetryOpen] = createSignal(false)
+  const [braveOpen, setBraveOpen] = createSignal(false)
+  const [pluginsOpen, setPluginsOpen] = createSignal(false)
+
+  const togglePanel = (panel: "style" | "telemetry" | "brave" | "plugins") => {
+    const nextStyle = panel === "style" ? !styleOpen() : false
+    const nextTelemetry = panel === "telemetry" ? !telemetryOpen() : false
+    const nextBrave = panel === "brave" ? !braveOpen() : false
+    const nextPlugins = panel === "plugins" ? !pluginsOpen() : false
+    setStyleOpen(nextStyle)
+    setTelemetryOpen(nextTelemetry)
+    setBraveOpen(nextBrave)
+    setPluginsOpen(nextPlugins)
+  }
   initCodexThemeSync()
   try {
     const global = useGlobal()
@@ -234,8 +249,41 @@ function CodexIconRail() {
       <div class="flex flex-col items-center gap-2">
         <button
           type="button"
+          title="Navegador Brave"
+          onClick={() => togglePanel("brave")}
+          class={`flex h-8 w-8 items-center justify-center rounded-[8px] transition ${
+            braveOpen()
+              ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent"
+              : "text-v2-icon-icon-muted hover:bg-v2-background-bg-layer-02 hover:text-v2-text-text-base"
+          }`}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l7 4v5c0 5.2-3.3 9.4-7 11-3.7-1.6-7-5.8-7-11V6l7-4z" />
+            <path d="M9.5 10.5l2.5 1.5 2.5-1.5" />
+            <path d="M12 12v4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          title="Plugins & Marketplace"
+          onClick={() => togglePanel("plugins")}
+          class={`flex h-8 w-8 items-center justify-center rounded-[8px] transition ${
+            pluginsOpen()
+              ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent"
+              : "text-v2-icon-icon-muted hover:bg-v2-background-bg-layer-02 hover:text-v2-text-text-base"
+          }`}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v4" />
+            <path d="M8 6h8v4a4 4 0 0 1-8 0V6z" />
+            <path d="M12 14v8" />
+            <path d="M6 18h12" />
+          </svg>
+        </button>
+        <button
+          type="button"
           title="Telemetria & Tokens"
-          onClick={() => setTelemetryOpen((v) => !v)}
+          onClick={() => togglePanel("telemetry")}
           class={`flex h-8 w-8 items-center justify-center rounded-[8px] transition ${
             telemetryOpen()
               ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent"
@@ -250,7 +298,7 @@ function CodexIconRail() {
         <button
           type="button"
           title="Estilo e fundo"
-          onClick={() => setStyleOpen((v) => !v)}
+          onClick={() => togglePanel("style")}
           class={`flex h-8 w-8 items-center justify-center rounded-[8px] transition ${
             styleOpen()
               ? "bg-v2-background-bg-layer-02 text-v2-text-text-accent"
@@ -276,6 +324,8 @@ function CodexIconRail() {
           2X
         </div>
       </div>
+      <CodexBraveBrowserPanel open={braveOpen()} onClose={() => setBraveOpen(false)} />
+      <CodexPluginMarketplacePanel open={pluginsOpen()} onClose={() => setPluginsOpen(false)} />
       <CodexStylePicker open={styleOpen()} onClose={() => setStyleOpen(false)} />
       <CodexTelemetryPanel open={telemetryOpen()} onClose={() => setTelemetryOpen(false)} />
     </nav>

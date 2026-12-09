@@ -357,6 +357,120 @@ export function registerWarpHandlers() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   })
+
+  ipcMain.handle(
+    "combostore:plugins",
+    async (
+      _evt,
+      payload?: {
+        action?: "list" | "upsert" | "toggle" | "remove"
+        plugin?: {
+          id: string
+          name?: string
+          enabled?: boolean
+          type?: "local" | "remote"
+          command?: string[]
+          url?: string
+          environment?: Record<string, string>
+          headers?: Record<string, string>
+        }
+        id?: string
+        enabled?: boolean
+      },
+    ) => {
+      const configDir = path.join(app.getPath("userData"), "xdg-config", "opencode")
+      const pluginsFile = path.join(configDir, "combostore-plugins.json")
+      const opencodeFile = path.join(configDir, "opencode.json")
+      mkdirSync(configDir, { recursive: true })
+
+      type StoredPlugin = {
+        id: string
+        name?: string
+        enabled: boolean
+        type: "local" | "remote"
+        command?: string[]
+        url?: string
+        environment?: Record<string, string>
+        headers?: Record<string, string>
+      }
+
+      const readList = (): StoredPlugin[] => {
+        if (!existsSync(pluginsFile)) return []
+        try {
+          const parsed = JSON.parse(readFileSync(pluginsFile, "utf-8"))
+          return Array.isArray(parsed) ? (parsed as StoredPlugin[]) : []
+        } catch {
+          return []
+        }
+      }
+
+      const writeAll = (list: StoredPlugin[]) => {
+        writeFileSync(pluginsFile, JSON.stringify(list, null, 2), "utf-8")
+        if (existsSync(opencodeFile)) {
+          try {
+            const cfg = JSON.parse(readFileSync(opencodeFile, "utf-8")) as Record<string, unknown>
+            const mcp: Record<string, unknown> = {}
+            for (const item of list) {
+              if (!item.id || !item.enabled) continue
+              if (item.type === "remote" && item.url) {
+                mcp[item.id] = {
+                  type: "remote",
+                  url: item.url,
+                  enabled: true,
+                  ...(item.headers && Object.keys(item.headers).length ? { headers: item.headers } : {}),
+                }
+              } else if (Array.isArray(item.command) && item.command.length > 0) {
+                mcp[item.id] = {
+                  type: "local",
+                  command: item.command,
+                  enabled: true,
+                  ...(item.environment && Object.keys(item.environment).length ? { environment: item.environment } : {}),
+                }
+              }
+            }
+            if (Object.keys(mcp).length > 0) cfg.mcp = mcp
+            else delete cfg.mcp
+            writeFileSync(opencodeFile, JSON.stringify(cfg, null, 2), "utf-8")
+          } catch {}
+        }
+        return list
+      }
+
+      const action = payload?.action ?? "list"
+      const current = readList()
+
+      if (action === "upsert" && payload?.plugin?.id) {
+        const p = payload.plugin
+        const entry: StoredPlugin = {
+          id: p.id,
+          name: p.name ?? p.id,
+          enabled: p.enabled ?? true,
+          type: p.type === "remote" ? "remote" : "local",
+          command: p.command,
+          url: p.url,
+          environment: p.environment,
+          headers: p.headers,
+        }
+        const next = current.filter((x) => x.id !== entry.id)
+        next.push(entry)
+        return writeAll(next)
+      }
+
+      if (action === "toggle" && payload?.id) {
+        const next = current.map((x) =>
+          x.id === payload.id ? { ...x, enabled: payload.enabled ?? !x.enabled } : x,
+        )
+        return writeAll(next)
+      }
+
+      if (action === "remove" && payload?.id) {
+        const next = current.filter((x) => x.id !== payload.id)
+        return writeAll(next)
+      }
+
+      return current
+    },
+  )
 }
 
 function findProviderApiKey(domainMatch: string, envVar: string): string | undefined {

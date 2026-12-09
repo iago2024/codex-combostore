@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto"
+﻿import { randomUUID } from "node:crypto"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { app, BrowserWindow, screen, shell } from "electron"
@@ -104,6 +104,7 @@ export function createEarlyWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: true,
       // The renderer boots in this window, so it starts at the saved zoom instead of jumping to it later.
       zoomFactor: zoom,
       additionalArguments: windowArguments(id),
