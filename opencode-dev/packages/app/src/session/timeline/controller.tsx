@@ -136,8 +136,7 @@ const DAILY_LIMIT_MSG_RE =
     for (let i = 0; i < raw.length; i++) {
       const m = raw[i]
       if (m.type !== "assistant") continue
-      const partsText = data.session.part
-        .list(m.id)
+      const partsText = (m.content ?? [])
         .map((p) => (p.type === "text" ? p.text : ""))
         .join("\n")
       const errText =

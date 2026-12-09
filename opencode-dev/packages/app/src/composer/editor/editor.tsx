@@ -111,7 +111,7 @@ function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
     if (!last || last.type !== "assistant") return
     if (!last.time?.completed) return
 
-    const parts = data.session.part.list(last.id)
+    const parts = last.content ?? []
     const text = parts
       .map((p) => (p.type === "text" ? p.text : ""))
       .filter(Boolean)
