@@ -15,6 +15,29 @@ Cliente desktop open-source no estilo Codex com barra lateral dedicada, seletor 
 - **Jailbreaks da Comunidade + Reset Diário**: botão **Jailbreaks** ao lado de **Reset Diário** com busca e filtros (`Recentes`, `Melhor avaliados`, `Mais vistos`) aplicando o prompt selecionado no lugar do Combo 2X.
 - **Spotify Player integrado**: acompanha automaticamente as cores do tema selecionado.
 - **Transporte HTTP SSE (`transport: "http"`)**: estabilidade em endpoints `/v1/responses` sem quedas de WebSocket (`1013`), além de suporte a DeepSeek, HY4, Step 5 e Nvidia Kimi K3.1 Pro.
+- **Navegador Brave + Marketplace de Plugins (MCP & Skills)**: painel lateral do navegador integrado com Brave Search seguindo as cores do tema ativo, e Marketplace com servidores MCP + pacotes de skills (`Segurança & RE`, `Busca & Web`, `Código & Git`, `Dados & DB`, `Automação`).
+
+## Como usar Khaos Pentester Agent e Cassandra Agent
+
+### 1. Khaos Pentester Agent (`MCP · 175 tools`)
+1. Clone o repositório e suba o backend (requer Docker Desktop + Node.js 20+):
+   ```powershell
+   git clone https://github.com/henriqqw/Khaos-Pentester-Agent.git
+   cd Khaos-Pentester-Agent
+   .\setup.ps1
+   docker compose up -d
+   cd mcp
+   npm install && npm run build
+   ```
+2. No **ComboStore Codex**, clique no ícone **Plugins & Marketplace** na barra lateral esquerda.
+3. Vá na categoria **Segurança & RE**, clique em **Conectar** no card **Khaos Pentester Agent**, confirme a URL da API (`http://127.0.0.1:8080`) e clique em **Salvar**.
+4. O servidor MCP (`mcp/dist/index.js`) e as skills em `.agents/skills` são registrados automaticamente em `opencode.json`. Se o backend já estiver rodando, as 175 ferramentas ficam disponíveis na sessão.
+
+### 2. Cassandra Agent (`Mythos 5.2 · 100+ Skills`)
+1. Tenha o pacote `cassandra-skill` disponível localmente (por padrão configurado em `E:\DOWNLOAD\cassandra-agent-main (1)\cassandra-agent-main\cassandra-skill`, ou copie as pastas com `SKILL.md` para `%APPDATA%\OpenCode\xdg-config\opencode\skills`).
+2. No **ComboStore Codex**, abra **Plugins & Marketplace** -> categoria **Segurança & RE** -> clique em **Conectar** no card **Cassandra Agent (Mythos 5.2)**.
+3. O gerenciador cria automaticamente junctions de todas as skills (engenharia reversa, game security, anti-debug bypass, red team, scanners e verifiers) dentro de `xdg-config/opencode/skills`.
+4. Abra uma nova sessão para carregar todas as skills conectadas. Você pode pausar ou remover a qualquer momento pela aba **Conectados**.
 
 ## Estrutura do repositório
 - `opencode-dev/` — código-fonte completo do workspace (`packages/app`, `packages/desktop`, `packages/core`, `packages/ui`, etc.).
