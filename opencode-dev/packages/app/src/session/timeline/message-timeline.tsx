@@ -457,7 +457,7 @@ function MessageTimelineView(
       assistant?.time.completed === undefined &&
       assistant?.time.streamed === undefined &&
       content?.type === "text" &&
-      content.text.trim()
+      content.text.replace(/[\s\u200b-\u200d\ufeff]+/g, "").length > 0
     )
       return false
     const background = new Set(props.background.tasks().map((task) => task.id))

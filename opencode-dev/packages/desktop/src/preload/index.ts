@@ -1,4 +1,4 @@
-﻿import { contextBridge, ipcRenderer, webUtils } from "electron"
+import { contextBridge, ipcRenderer, webUtils } from "electron"
 import {
   DragCancelEvent,
   IpcTransportPort,
@@ -35,4 +35,10 @@ contextBridge.exposeInMainWorld("electron", {
   comboGptUsage: () => ipcRenderer.invoke("combostore:gpt-usage"),
   comboClaudeUsage: () => ipcRenderer.invoke("combostore:claude-usage"),
   comboPlugins: (payload: unknown) => ipcRenderer.invoke("combostore:plugins", payload),
+  comboUpdate: (payload: unknown) => ipcRenderer.invoke("combostore:update", payload),
+  onComboUpdateProgress: (cb: (data: unknown) => void) => {
+    const handler = (_evt: unknown, data: unknown) => cb(data)
+    ipcRenderer.on("combostore:update:progress", handler)
+    return () => ipcRenderer.removeListener("combostore:update:progress", handler)
+  },
 })

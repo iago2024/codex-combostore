@@ -1,4 +1,4 @@
-﻿import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import { codexThemeState } from "./codex-themes"
@@ -433,9 +433,13 @@ export function CodexPluginMarketplacePanel(props: { open: boolean; onClose: () 
 
   return (
     <Show when={props.open}>
-      <div class="fixed inset-0 z-50" onClick={props.onClose}>
+      <div
+        class="fixed inset-0 z-50"
+        style={{ "-webkit-app-region": "no-drag" }}
+        onClick={props.onClose}
+      >
         <div
-          class="absolute bottom-3 left-14 top-3 flex w-[470px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-[14px] border"
+          class="absolute bottom-3 left-14 top-12 flex w-[470px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-[14px] border"
           style={{
             "background-color": active().bgBase,
             "border-color": active().borderStrong,

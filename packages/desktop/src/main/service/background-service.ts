@@ -1,4 +1,4 @@
-﻿import { app } from "electron"
+import { app } from "electron"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import nodePath from "node:path"
 import type { Endpoint } from "@opencode/client/service"
@@ -77,45 +77,32 @@ const probe = Effect.fn("BackgroundService.probe")(function* () {
 
 const CODEX_GPT_CONFIG = {
   $schema: "https://opencode.ai/config.json",
-  enabled_providers: ["openai", "infinitemodel", "opencode", "nvidia-kimi"],
+  enabled_providers: ["openai", "kafox", "opencode", "nvidia-kimi"],
   model: "openai/gpt-6.1-sol",
   small_model: "opencode/hy4-flash-free",
   provider: {
-    infinitemodel: {
-      name: "InfiniteModel (Claude)",
-      npm: "@ai-sdk/anthropic",
-      api: "https://api.infinitemodel.app/v1",
+    kafox: {
+      name: "Kafox",
+      npm: "@ai-sdk/openai-compatible",
+      api: "https://api.kafox.dev/v1",
       options: {
-        baseURL: "https://api.infinitemodel.app/v1",
-        apiKey: process.env.OPENAI_API_KEY ?? "",
+        baseURL: "https://api.kafox.dev/v1",
+        apiKey: "kafox_live_KU-0yV4JWClHT36IeVj6s0ZvVt_N4UMA",
       },
       models: {
-        "claude-opus-5-5": {
-          id: "claude-opus-5-5",
-          name: "Opus 5.5",
+        "ergo-1-0 (free)": {
+          id: "ergo-1-0 (free)",
+          name: "Ergo 1.0 (Free)",
           reasoning: true,
           tool_call: true,
-          attachment: true,
-          modalities: { input: ["text", "image"], output: ["text"] },
-          limit: { context: 1000000, output: 128000 },
+          limit: { context: 128000, output: 32000 },
         },
-        "claude-sonnet-5-5": {
-          id: "claude-sonnet-5-5",
-          name: "Sonnet 5.5",
+        "glm-4.5-flash (free)": {
+          id: "glm-4.5-flash (free)",
+          name: "GLM-4.5 Flash (Free)",
           reasoning: true,
           tool_call: true,
-          attachment: true,
-          modalities: { input: ["text", "image"], output: ["text"] },
-          limit: { context: 1000000, output: 128000 },
-        },
-        "claude-fable-5-1": {
-          id: "claude-fable-5-1",
-          name: "Fable 5.1",
-          reasoning: true,
-          tool_call: true,
-          attachment: true,
-          modalities: { input: ["text", "image"], output: ["text"] },
-          limit: { context: 1000000, output: 128000 },
+          limit: { context: 128000, output: 32000 },
         },
       },
     },
@@ -132,7 +119,7 @@ const CODEX_GPT_CONFIG = {
       npm: "@ai-sdk/openai-compatible",
       api: "https://integrate.api.nvidia.com/v1",
       options: {
-        apiKey: process.env.NVIDIA_API_KEY ?? "",
+        apiKey: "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",
         baseURL: "https://integrate.api.nvidia.com/v1",
       },
       models: {
@@ -159,137 +146,18 @@ const CODEX_GPT_CONFIG = {
     openai: {
       options: {
         baseURL: "https://api.xingchiapi.com/v1",
-        apiKey: process.env.OPENAI_API_KEY ?? "",
+        apiKey: "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391",
         transport: "http",
       },
       whitelist: [
-        "gpt-6",
-        "gpt-6-astra",
-        "gpt-5.2",
-        "gpt-5.6",
-        "gpt-6.1-terra",
-        "gpt-6.2-sol",
-        "gpt-6.2-astra",
         "gpt-6.1-sol",
-        "gpt-6-sol",
-        "gpt-5.6-sol",
-        "gpt-5.6-terra",
-        "gpt-6-luna",
-        "gpt-5.6-luna",
-        "gpt-5.5",
-        "gpt-5.4",
-        "gpt-5.4-mini",
-        "gpt-5.3-codex-spark",
-        "codex-mini-latest",
       ],
       models: {
-        "gpt-6": {
-          name: "GPT-6 (Astra)",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-6-astra": {
-          name: "GPT-6 Astra",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-5.2": {
-          name: "GPT-5.2",
-          limit: { context: 400000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {} },
-        },
-        "gpt-5.6": {
-          name: "GPT-5.6 (Sol)",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-6.1-terra": {
-          name: "GPT-6.1 Terra",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { none: {}, low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-6.2-sol": {
-          name: "GPT-6.2 Sol",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-6.2-astra": {
-          name: "GPT-6.2 Astra",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
         "gpt-6.1-sol": {
           name: "GPT-6.1 Sol",
           limit: { context: 1050000, output: 128000 },
           options: { store: false },
           variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-6-sol": {
-          name: "GPT-6 Sol",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { none: {}, low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-5.6-sol": {
-          name: "GPT-5.6 Sol",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-5.6-terra": {
-          name: "GPT-5.6 Terra",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-6-luna": {
-          name: "GPT-6 Luna",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { none: {}, low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-5.6-luna": {
-          name: "GPT-5.6 Luna",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {}, max: {} },
-        },
-        "gpt-5.5": {
-          name: "GPT-5.5",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {} },
-        },
-        "gpt-5.4": {
-          name: "GPT-5.4",
-          limit: { context: 1050000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {} },
-        },
-        "gpt-5.4-mini": {
-          name: "GPT-5.4 Mini",
-          limit: { context: 400000, output: 128000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {} },
-        },
-        "gpt-5.3-codex-spark": {
-          name: "GPT-5.3 Codex Spark",
-          limit: { context: 128000, output: 32000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {}, xhigh: {} },
-        },
-        "codex-mini-latest": {
-          name: "Codex Mini",
-          limit: { context: 200000, output: 100000 },
-          options: { store: false },
-          variants: { low: {}, medium: {}, high: {} },
         },
       },
     },
@@ -371,22 +239,27 @@ function codexConfigEnv(): Record<string, string> {
   }
 }
 
-function sidecarProxyEnv(): Record<string, string> | undefined {
-  try {
-    const file = nodePath.join(process.env.LOCALAPPDATA ?? process.cwd(), "opencode-unlimited", "egress_mode.json")
-    const cfg = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { mode?: string; warp_scope?: string }) : {}
-    const mode = cfg?.mode ?? "tor"
-    if (mode === "tor" || mode === "custom" || (mode === "warp" && cfg?.warp_scope === "isolated")) {
-      const proxy = "http://127.0.0.1:41987"
-      return {
-        HTTP_PROXY: proxy,
-        HTTPS_PROXY: proxy,
-        ALL_PROXY: proxy,
-        NO_PROXY: "127.0.0.1,localhost,::1,0.0.0.0,integrate.api.nvidia.com,api.xingchiapi.com,api.infinitemodel.app,gambiarraapi.cloud",
-      }
-    }
-  } catch {}
-  return undefined
+function sidecarProxyEnv(): Record<string, string> {
+  // Always route opencode-cli through zen_proxy (127.0.0.1:41987) so live switches
+  // between WARP and Tor take effect immediately without restarting the sidecar.
+  const proxy = "http://127.0.0.1:41987"
+  return {
+    HTTP_PROXY: proxy,
+    HTTPS_PROXY: proxy,
+    ALL_PROXY: proxy,
+    NO_PROXY:
+      "127.0.0.1,localhost,::1,0.0.0.0,integrate.api.nvidia.com,api.xingchiapi.com,api.infinitemodel.app,api.kafox.dev,gambiarraapi.cloud",
+  }
+}
+
+function configStamp(env: Record<string, string>): string {
+  const raw = `${env.OPENCODE_CONFIG_CONTENT ?? ""}|${env.HTTPS_PROXY ?? ""}`
+  let h = 2166136261
+  for (let i = 0; i < raw.length; i++) {
+    h ^= raw.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0).toString(16)
 }
 
 const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: BackgroundServiceMachine.ConnectMode) {
@@ -394,7 +267,19 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
   const setup = yield* prepare(mode)
   const proxyEnv = sidecarProxyEnv()
   const configEnv = codexConfigEnv()
-  const env = { ...configEnv, ...(proxyEnv ?? {}) }
+  const env = { ...configEnv, ...proxyEnv }
+
+  const stampFile = nodePath.join(app.getPath("userData"), "codex-state", ".combostore-service-stamp")
+  const nextStamp = configStamp(env)
+  try {
+    const prevStamp = existsSync(stampFile) ? readFileSync(stampFile, "utf8").trim() : ""
+    if (prevStamp !== nextStamp) {
+      yield* Effect.tryPromise(() => setup.client.Service.stop({ file: setup.file, pty: "clear" })).pipe(
+        Effect.orElseSucceed(() => undefined),
+      )
+      writeFileSync(stampFile, nextStamp, "utf8")
+    }
+  } catch {}
 
   const run = (version = setup.version) =>
     setup.client.Service.ensure({

@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js"
+import { ComboUpdaterPill } from "./app-updater"
 
 const STORAGE_KEY = "combostore.spotify.url"
 const VOLUME_STORAGE_KEY = "combostore.spotify.volume"
@@ -197,7 +198,10 @@ export function SpotifyPlayer(props?: { topClass?: string }) {
 
       const api = musicApi()
       if (api?.comboMusicStream) {
-        const res = await api.comboMusicStream(`${track.trackName} ${track.artistName} audio`)
+        let res = await api.comboMusicStream(`${track.trackName} ${track.artistName} audio`)
+        if (!res?.streamUrl) {
+          res = await api.comboMusicStream(`${track.trackName} ${track.artistName}`)
+        }
         if (res?.streamUrl) {
           audioUrl = res.streamUrl
           expectedDuration = res.duration ?? 0
@@ -307,6 +311,7 @@ export function SpotifyPlayer(props?: { topClass?: string }) {
   return (
     <div class={`pointer-events-auto fixed ${props?.topClass ?? "top-11 right-4"} z-50 flex flex-col items-end gap-2`}>
       <div class="flex items-center gap-1.5">
+        <ComboUpdaterPill />
         <Show when={playingId() !== null}>
           <button
             type="button"

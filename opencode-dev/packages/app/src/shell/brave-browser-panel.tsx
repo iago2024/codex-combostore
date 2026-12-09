@@ -1,4 +1,4 @@
-﻿import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
 import { codexThemeState } from "./codex-themes"
 
 const BRAVE_HOME = "https://search.brave.com"
@@ -165,11 +165,11 @@ export function CodexBraveBrowserPanel(props: { open: boolean; onClose: () => vo
     <Show when={everOpened()}>
       <div
         class="fixed inset-0 z-50"
-        style={{ display: props.open ? "block" : "none" }}
+        style={{ display: props.open ? "block" : "none", "-webkit-app-region": "no-drag" }}
         onClick={props.onClose}
       >
         <div
-          class="absolute bottom-3 left-14 top-3 flex flex-col overflow-hidden rounded-[14px] border transition-all duration-200"
+          class="absolute bottom-3 left-14 top-12 flex flex-col overflow-hidden rounded-[14px] border transition-all duration-200"
           style={{
             width: expanded() ? "min(960px, calc(100vw - 76px))" : "min(540px, calc(100vw - 76px))",
             "background-color": active().bgBase,

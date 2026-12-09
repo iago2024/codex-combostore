@@ -2,9 +2,9 @@
 
 Cliente desktop open-source no estilo Codex com barra lateral dedicada, seletor visual de temas e partículas animadas, player integrado do Spotify sincronizado ao tema ativo e suporte aos modelos GPT/Codex via Responses API (`http` SSE).
 
-## Download da Release
-- Executável Windows (`ComboStore Codex.exe`): **https://gofile.io/d/kIUEjLOx**
-- Aplicativo Android (`ComboStore-Codex.apk`): **[release/ComboStore-Codex.apk](https://github.com/iago2024/codex-combostore/raw/main/release/ComboStore-Codex.apk)**
+## Download da Release (`v2.4.5`)
+- Executável Windows (`ComboStore.Codex.exe`): **[GitHub Releases v2.4.5](https://github.com/iago2024/codex-combostore/releases/download/v2.4.5/ComboStore.Codex.exe)**
+- Aplicativo Android (`ComboStore-Codex.apk`): **[GitHub Releases v2.4.5](https://github.com/iago2024/codex-combostore/releases/download/v2.4.5/ComboStore-Codex.apk)** ([espelho no repo](https://github.com/iago2024/codex-combostore/raw/main/release/ComboStore-Codex.apk))
 - Veja também [release/DOWNLOAD.md](./release/DOWNLOAD.md) para instruções detalhadas de instalação e uso.
 
 ## Recursos principais

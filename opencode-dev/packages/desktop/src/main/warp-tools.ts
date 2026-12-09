@@ -1,6 +1,6 @@
-import { app, ipcMain, net } from "electron"
+import { app, BrowserWindow, ipcMain, net, shell } from "electron"
 import { spawn, spawnSync, execFile, type ChildProcess } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
@@ -554,6 +554,94 @@ export function registerWarpHandlers() {
       }
 
       return current
+    },
+  )
+
+  ipcMain.handle(
+    "combostore:update",
+    async (_evt, payload?: { action?: "check" | "install"; url?: string }) => {
+      const sendProgress = (data: { pct: number; status: string; done?: boolean; error?: string }) => {
+        for (const w of BrowserWindow.getAllWindows()) {
+          if (!w.isDestroyed()) w.webContents.send("combostore:update:progress", data)
+        }
+      }
+
+      if (payload?.action === "check") {
+        const res = await net.fetch(
+          `https://raw.githubusercontent.com/iago2024/codex-combostore/main/release/version.json?t=${Date.now()}`,
+          { headers: { Accept: "application/json", "Cache-Control": "no-cache" } },
+        )
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      }
+
+      if (payload?.action === "install" && payload?.url) {
+        const targetUrl = payload.url.trim()
+        try {
+          if (!targetUrl.toLowerCase().endsWith(".exe") && !targetUrl.includes("/releases/download/")) {
+            await shell.openExternal(targetUrl)
+            sendProgress({ pct: 100, status: "Abrindo página de download...", done: true })
+            return { ok: true }
+          }
+
+          sendProgress({ pct: 5, status: "Conectando ao servidor de atualização..." })
+          const res = await net.fetch(targetUrl, {
+            headers: { "User-Agent": "ComboStore-Codex-Updater/2.4.5" },
+          })
+          if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} ao baixar atualização`)
+
+          const total = Number(res.headers.get("content-length") || 0)
+          const outExe = path.join(os.tmpdir(), `ComboStore_Codex_Update_${Date.now()}.exe`)
+          const ws = createWriteStream(outExe)
+          const reader = res.body.getReader()
+          let received = 0
+          let lastPct = 5
+
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
+            ws.write(Buffer.from(value))
+            received += value.byteLength
+            if (total > 0) {
+              const pct = Math.min(98, Math.max(5, Math.round((received / total) * 100)))
+              if (pct !== lastPct) {
+                lastPct = pct
+                sendProgress({
+                  pct,
+                  status: `Baixando... ${(received / 1048576).toFixed(1)} MB`,
+                })
+              }
+            }
+          }
+          await new Promise<void>((resolve, reject) => {
+            ws.on("finish", resolve)
+            ws.on("error", reject)
+            ws.end()
+          })
+
+          sendProgress({ pct: 100, status: "Download concluído! Reiniciando para atualizar...", done: true })
+          const batPath = path.join(os.tmpdir(), `combostore_update_${Date.now()}.cmd`)
+          const cmdScript = `@echo off\r\ntimeout /t 2 /nobreak >nul\r\nstart "" "${outExe}"\r\ndel "%~f0"\r\n`
+          writeFileSync(batPath, cmdScript, "utf-8")
+          const child = spawn("cmd.exe", ["/c", batPath], {
+            detached: true,
+            windowsHide: true,
+            stdio: "ignore",
+          })
+          child.unref()
+          setTimeout(() => app.quit(), 700)
+          return { ok: true }
+        } catch (err) {
+          sendProgress({
+            pct: 0,
+            status: "",
+            error: `Erro ao atualizar: ${err instanceof Error ? err.message : String(err)}`,
+          })
+          return { ok: false }
+        }
+      }
+
+      return null
     },
   )
 }

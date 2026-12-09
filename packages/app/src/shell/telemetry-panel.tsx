@@ -1,4 +1,4 @@
-﻿import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { codexThemeState } from "./codex-themes"
 
 export interface TelemetryStats {
@@ -317,7 +317,11 @@ export function CodexTelemetryPanel(props: { open: boolean; onClose: () => void 
 
   return (
     <Show when={props.open}>
-      <div class="fixed inset-0 z-50" onClick={props.onClose}>
+      <div
+        class="fixed inset-0 z-50"
+        style={{ "-webkit-app-region": "no-drag" }}
+        onClick={props.onClose}
+      >
         <div
           class="absolute bottom-24 left-14 w-[352px] max-w-[calc(100vw-72px)] overflow-hidden rounded-[14px] border border-v2-border-border-strong bg-v2-background-bg-deep/95 shadow-[0_20px_60px_rgba(0,0,0,0.9)] backdrop-blur-md"
           style={{ "box-shadow": `0 0 28px ${theme().composerGlow}, 0 20px 60px rgba(0,0,0,0.9)` }}

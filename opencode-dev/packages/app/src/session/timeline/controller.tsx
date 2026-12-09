@@ -146,47 +146,9 @@ function isDailyLimitTimelineMsg(m: SessionMessageInfo): boolean {
 }
 
   // A handoff projects after visibility: its prompt commits any staged revert, so the boundary does not hide it.
-  const projectedMessages = createMemo(() => {
-    const raw = applyTimelineMessageHandoff(visibleMessages(), handoffItem()!.value, input.session.data.info())
-    const hiddenIds = new Set<string>()
-    const isAutoContinue = (msg: SessionMessageInfo | undefined) =>
-      !!msg && msg.type === "user" && msg.text.trim().toLowerCase() === "continue" && !msg.files?.length
-    const hasAssistantText = (msg: SessionMessageInfo | undefined) => {
-      if (!msg || msg.type === "user") return false
-      const anyM = msg as unknown as { content?: Array<{ type?: string; text?: string }>; text?: string }
-      const partsText = Array.isArray(anyM.content)
-        ? anyM.content.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join("")
-        : ""
-      return `${partsText}${anyM.text ?? ""}`.trim().length > 0
-    }
-
-    for (let i = 0; i < raw.length; i++) {
-      const m = raw[i]
-      if (isDailyLimitTimelineMsg(m)) {
-        hiddenIds.add(m.id)
-        for (let j = i + 1; j < raw.length && isAutoContinue(raw[j]); j++) {
-          hiddenIds.add(raw[j].id)
-        }
-        continue
-      }
-      if (isAutoContinue(m)) {
-        // Look past empty/error assistant messages to catch stacked "continue" retries
-        let k = i - 1
-        while (k >= 0 && raw[k].type !== "user" && !hasAssistantText(raw[k])) k--
-        const prevUserOrReal = k >= 0 ? raw[k] : undefined
-        let f = i + 1
-        while (f < raw.length && raw[f].type !== "user" && !isDailyLimitTimelineMsg(raw[f]) && !hasAssistantText(raw[f])) f++
-        const nextSignificant = f < raw.length ? raw[f] : undefined
-        if (
-          (prevUserOrReal && (hiddenIds.has(prevUserOrReal.id) || isAutoContinue(prevUserOrReal) || isDailyLimitTimelineMsg(prevUserOrReal))) ||
-          (nextSignificant && (isDailyLimitTimelineMsg(nextSignificant) || isAutoContinue(nextSignificant)))
-        ) {
-          hiddenIds.add(m.id)
-        }
-      }
-    }
-    return hiddenIds.size > 0 ? raw.filter((m) => !hiddenIds.has(m.id)) : raw
-  })
+  const projectedMessages = createMemo(() =>
+    applyTimelineMessageHandoff(visibleMessages(), handoffItem()!.value, input.session.data.info()),
+  )
 
   // Inputs that wait behind the active turn. A starting steer opens the next turn instead, so the turn before it
   // stays finished, as it will once the steer is delivered.
