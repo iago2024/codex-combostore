@@ -1,4 +1,4 @@
-﻿import { type Accessor, createMemo } from "solid-js"
+import { type Accessor, createMemo } from "solid-js"
 import { createSimpleContext } from "@opencode/ui/context"
 import { useProviders } from "@/providers/catalog/providers"
 import { useGlobal } from "@/runtime/server/runtime"
@@ -17,7 +17,7 @@ function modelKey(model: ModelKey) {
 }
 
 export const isFreeModel = (model: { provider: { id: string }; cost?: { input: number } }) =>
-  model.provider.id === "opencode" && (!model.cost || model.cost.input === 0)
+  (model.provider.id === "opencode" || model.provider.id === "kafox") && (!model.cost || model.cost.input === 0)
 
 // The newest release of each family per provider. A free model shares its family and release date with its paid twin,
 // so the two are grouped apart. A tie keeps the first model listed.
@@ -46,26 +46,7 @@ export function uniqueModels(models: ModelKey[]) {
   })
 }
 
-export const ALLOWED_CODEX_MODELS = new Set([
-  "gpt-6",
-  "gpt-6-astra",
-  "gpt-5.2",
-  "gpt-5.6",
-  "gpt-6.1-terra",
-  "gpt-6.2-sol",
-  "gpt-6.2-astra",
-  "gpt-6.1-sol",
-  "gpt-6-sol",
-  "gpt-5.6-sol",
-  "gpt-5.6-terra",
-  "gpt-6-luna",
-  "gpt-5.6-luna",
-  "gpt-5.5",
-  "gpt-5.4",
-  "gpt-5.4-mini",
-  "gpt-5.3-codex-spark",
-  "codex-mini-latest",
-])
+export const ALLOWED_CODEX_MODELS = new Set(["gpt-6.1-sol"])
 
 export const ALLOWED_OPENCODE_MODELS = new Set([
   "deepseek-v4.1-flash-free",
@@ -74,11 +55,14 @@ export const ALLOWED_OPENCODE_MODELS = new Set([
   "step-5-preview-free",
 ])
 
+export const ALLOWED_KAFOX_MODELS = new Set(["ergo-1-0 (free)", "glm-4.5-flash (free)"])
+
 export const ALLOWED_CLAUDE_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"])
 
 export function isAllowedCodexModel(providerID: string, modelID: string) {
   if (providerID === "openai") return ALLOWED_CODEX_MODELS.has(modelID)
   if (providerID === "opencode") return ALLOWED_OPENCODE_MODELS.has(modelID)
+  if (providerID === "kafox") return ALLOWED_KAFOX_MODELS.has(modelID)
   if (providerID === "nvidia-kimi") return modelID === "moonshotai/kimi-k3.1-pro"
   if (providerID === "infinitemodel") return ALLOWED_CLAUDE_MODELS.has(modelID)
   return false
@@ -93,7 +77,14 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const available = createMemo(() =>
     providers
       .connected()
-      .filter((p) => p.id === "openai" || p.id === "opencode" || p.id === "nvidia-kimi" || p.id === "infinitemodel")
+      .filter(
+        (p) =>
+          p.id === "openai" ||
+          p.id === "opencode" ||
+          p.id === "kafox" ||
+          p.id === "nvidia-kimi" ||
+          p.id === "infinitemodel",
+      )
       .flatMap((p) =>
         Object.values(p.models)
           .filter((m) => isAllowedCodexModel(p.id, m.id))

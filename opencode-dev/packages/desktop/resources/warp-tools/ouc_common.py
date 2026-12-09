@@ -967,9 +967,13 @@ def hop_once(
 
     scope = _current_warp_scope()
     target_mode = "proxy" if scope == "isolated" else "warp"
-    # Always force WARP mode unconditionally so doh/dot/1.1.1.1 DNS-only modes are overridden
-    run_warp(["mode", target_mode], warp_bin=warp_bin, timeout=10.0)
-    ensure_warp_mode(warp_bin, scope)
+    # Only switch mode when currently in DNS-only/non-tunnel mode (e.g. doh/dot/1.1.1.1)
+    # because calling `warp-cli mode` unconditionally forces a disconnect ("Settings Changed").
+    cur_mode = warp_mode(warp_bin)
+    tunnel_modes = {"proxy"} if scope == "isolated" else {"warp", "warp+doh", "warp+dot"}
+    if cur_mode not in tunnel_modes:
+        run_warp(["mode", target_mode], warp_bin=warp_bin, timeout=10.0)
+        ensure_warp_mode(warp_bin, scope)
     ensure_warp_protocol("wireguard", warp_bin=warp_bin)
 
     for _rotation in range(3):
