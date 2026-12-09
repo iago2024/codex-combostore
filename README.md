@@ -3,7 +3,7 @@
 Cliente desktop open-source no estilo Codex com barra lateral dedicada, seletor visual de temas e partículas animadas, player integrado do Spotify sincronizado ao tema ativo e suporte aos modelos GPT/Codex via Responses API (`http` SSE).
 
 ## Download da Release
-- Link direto da release compilada (`ComboStore Codex.exe`): **https://gofile.io/d/Fmr8eE8y**
+- Link direto da release compilada (`ComboStore Codex.exe`): **https://gofile.io/d/XxfVSneW**
 - Veja também [release/DOWNLOAD.md](./release/DOWNLOAD.md) para instruções detalhadas de instalação e uso.
 
 ## Recursos principais

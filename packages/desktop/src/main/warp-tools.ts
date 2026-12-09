@@ -116,12 +116,12 @@ function stopScript(key: "keeper" | "guard") {
 function readEgressMode(): EgressMode {
   try {
     const file = path.join(stateDir(), "egress_mode.json")
-    if (!existsSync(file)) return isWarpInstalled() ? "warp" : "tor"
+    if (!existsSync(file)) return "tor"
     const data = JSON.parse(readFileSync(file, "utf8"))
     if (data?.mode === "tor") return "tor"
     if (data?.mode === "warp") return "warp"
   } catch {}
-  return isWarpInstalled() ? "warp" : "tor"
+  return "tor"
 }
 
 function writeEgressMode(mode: EgressMode) {
@@ -166,14 +166,14 @@ type WarpPrefs = {
 }
 
 function loadPrefs(): WarpPrefs {
-  const defaultMode: EgressMode = isWarpInstalled() ? "warp" : "tor"
-  const defaults: WarpPrefs = { warpKeeper: true, zenGuard: true, autoResume: true, autoRepair: true, mode: defaultMode }
+  const defaultMode: EgressMode = "tor"
+  const defaults: WarpPrefs = { warpKeeper: false, zenGuard: true, autoResume: true, autoRepair: true, mode: defaultMode }
   try {
     const file = path.join(stateDir(), "desktop_prefs.json")
     if (!existsSync(file)) return defaults
     const data = JSON.parse(readFileSync(file, "utf8"))
     return {
-      warpKeeper: typeof data.warpKeeper === "boolean" ? data.warpKeeper : true,
+      warpKeeper: typeof data.warpKeeper === "boolean" ? data.warpKeeper : false,
       zenGuard: typeof data.zenGuard === "boolean" ? data.zenGuard : true,
       autoResume: typeof data.autoResume === "boolean" ? data.autoResume : true,
       autoRepair: typeof data.autoRepair === "boolean" ? data.autoRepair : true,
@@ -196,25 +196,25 @@ export function registerWarpHandlers() {
   registered = true
 
   const prefs: WarpPrefs = {
-    warpKeeper: true,
+    warpKeeper: false,
     zenGuard: true,
     autoResume: true,
     autoRepair: true,
-    mode: isWarpInstalled() ? "warp" : "tor",
+    mode: "tor",
   }
   savePrefs(prefs)
   autoResumeEnabled = true
   autoRepairEnabled = true
-  writeEgressMode(prefs.mode!)
+  writeEgressMode("tor")
 
   if (findPython()) {
     writeFlagJson("auto_resume.json", autoResumeEnabled)
     writeFlagJson("auto_repair.json", autoRepairEnabled)
-    if (prefs.warpKeeper) startScript("keeper", "warp_keeper.py")
+    if (prefs.mode === "warp" && prefs.warpKeeper) startScript("keeper", "warp_keeper.py")
     if (prefs.zenGuard) startScript("guard", "zen_guard.py")
     if (autoRepairEnabled) {
       repairTimer = setInterval(() => {
-        if (autoRepairEnabled && (!procs.keeper || procs.keeper.killed) && prefs.warpKeeper) {
+        if (autoRepairEnabled && readEgressMode() === "warp" && (!procs.keeper || procs.keeper.killed) && prefs.warpKeeper) {
           startScript("keeper", "warp_keeper.py")
         }
         if (autoRepairEnabled && (!procs.guard || procs.guard.killed) && prefs.zenGuard) {
