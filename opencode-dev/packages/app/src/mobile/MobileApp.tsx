@@ -1,4 +1,4 @@
-﻿import { createSignal, For, Show } from "solid-js"
+import { createSignal, For, Show } from "solid-js"
 import csLogo from "@/assets/cs-logo.png"
 import { SpotifyPlayer } from "@/shell/spotify-player"
 import { SnowCanvas } from "@/new-session/snow"
@@ -85,9 +85,11 @@ const CFG_MODEL_KEY = "combostore.mobile.model"
 const CFG_WIRE_KEY = "combostore.mobile.wireApi"
 const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 
-const XINGCHI_KEY = ""
+const XINGCHI_KEY = "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391"
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
+const KAFOX_KEY = "kafox_live_KU-0yV4JWClHT36IeVj6s0ZvVt_N4UMA"
+const KAFOX_URL = "https://api.kafox.dev/v1"
 if (typeof window !== "undefined") {
   ;(window as unknown as { __comboMobileGptKey?: string }).__comboMobileGptKey = XINGCHI_KEY
 }
@@ -101,6 +103,22 @@ const PRESETS: ModelPreset[] = [
     apiKey: XINGCHI_KEY,
     wireApi: "responses",
     extraHeaders: XINGCHI_HDR,
+  },
+  {
+    id: "ergo-1-0 (free)",
+    label: "Kafox / Ergo 1.0 (Free)",
+    baseUrl: KAFOX_URL,
+    model: "ergo-1-0 (free)",
+    apiKey: KAFOX_KEY,
+    wireApi: "chat",
+  },
+  {
+    id: "glm-4.5-flash (free)",
+    label: "Kafox / GLM-4.5 Flash (Free)",
+    baseUrl: KAFOX_URL,
+    model: "glm-4.5-flash (free)",
+    apiKey: KAFOX_KEY,
+    wireApi: "chat",
   },
   {
     id: "deepseek-v4.1-flash-free",
@@ -134,7 +152,7 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Step 5 Preview",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "stepfun-ai/step-5-preview",
-    apiKey: "",
+    apiKey: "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",
     wireApi: "chat",
   },
   {
@@ -142,36 +160,9 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Kimi K3.1 Pro",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "moonshotai/kimi-k3.1-pro",
-    apiKey: "",
+    apiKey: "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",
     wireApi: "chat",
   },
-  ...[
-    ["gpt-6", "OpenAI / GPT-6 (Astra)"],
-    ["gpt-6-astra", "OpenAI / GPT-6 Astra"],
-    ["gpt-6.2-sol", "OpenAI / GPT-6.2 Sol"],
-    ["gpt-6.2-astra", "OpenAI / GPT-6.2 Astra"],
-    ["gpt-6.1-terra", "OpenAI / GPT-6.1 Terra"],
-    ["gpt-6-sol", "OpenAI / GPT-6 Sol"],
-    ["gpt-6-luna", "OpenAI / GPT-6 Luna"],
-    ["gpt-5.6", "OpenAI / GPT-5.6 (Sol)"],
-    ["gpt-5.6-sol", "OpenAI / GPT-5.6 Sol"],
-    ["gpt-5.6-terra", "OpenAI / GPT-5.6 Terra"],
-    ["gpt-5.6-luna", "OpenAI / GPT-5.6 Luna"],
-    ["gpt-5.5", "OpenAI / GPT-5.5"],
-    ["gpt-5.4", "OpenAI / GPT-5.4"],
-    ["gpt-5.4-mini", "OpenAI / GPT-5.4 Mini"],
-    ["gpt-5.3-codex-spark", "OpenAI / GPT-5.3 Codex Spark"],
-    ["gpt-5.2", "OpenAI / GPT-5.2"],
-    ["codex-mini-latest", "OpenAI / Codex Mini"],
-  ].map(([m, label]) => ({
-    id: m!,
-    label: label!,
-    baseUrl: XINGCHI_URL,
-    model: m!,
-    apiKey: XINGCHI_KEY,
-    wireApi: "responses" as const,
-    extraHeaders: XINGCHI_HDR,
-  })),
 ]
 
 const CHAT_TOOLS = [

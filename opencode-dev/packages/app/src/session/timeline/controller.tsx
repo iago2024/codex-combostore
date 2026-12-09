@@ -1,4 +1,4 @@
-﻿import type { SessionMessageInfo } from "@opencode/client/promise"
+import type { SessionMessageInfo } from "@opencode/client/promise"
 import { DialogFooter, DialogHeader, DialogTitleGroup, Dialog } from "@opencode/ui/dialog"
 import { Button } from "@opencode/ui/button"
 import { useNavigate } from "@solidjs/router"
@@ -129,25 +129,44 @@ export function createTimelineController(input: {
 const DAILY_LIMIT_MSG_RE =
   /mensagens gratuitas de hoje|free messages for today|used today'?s free messages|free usage limit|redefinidas [àa]s \d{1,2}:\d{2}|reset at \d{1,2}:\d{2}/i
 
+function isDailyLimitTimelineMsg(m: SessionMessageInfo): boolean {
+  if (m.type === "user") return false
+  const anyM = m as unknown as {
+    content?: Array<{ type?: string; text?: string }>
+    text?: string
+    description?: string
+    error?: unknown
+  }
+  const partsText = Array.isArray(anyM.content)
+    ? anyM.content.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join("\n")
+    : ""
+  const errText = anyM.error ? JSON.stringify(anyM.error) : ""
+  const combined = `${partsText}\n${anyM.text ?? ""}\n${anyM.description ?? ""}\n${errText}`
+  return DAILY_LIMIT_MSG_RE.test(combined)
+}
+
   // A handoff projects after visibility: its prompt commits any staged revert, so the boundary does not hide it.
   const projectedMessages = createMemo(() => {
     const raw = applyTimelineMessageHandoff(visibleMessages(), handoffItem()!.value, input.session.data.info())
     const hiddenIds = new Set<string>()
+    const isAutoContinue = (msg: SessionMessageInfo | undefined) =>
+      !!msg && msg.type === "user" && msg.text.trim().toLowerCase() === "continue" && !msg.files?.length
+
     for (let i = 0; i < raw.length; i++) {
       const m = raw[i]
-      if (m.type !== "assistant") continue
-      const partsText = (m.content ?? [])
-        .map((p) => (p.type === "text" ? p.text : ""))
-        .join("\n")
-      const errText =
-        (m.error as { data?: { message?: string }; message?: string } | undefined)?.data?.message ??
-        (m.error as { message?: string } | undefined)?.message ??
-        ""
-      if (DAILY_LIMIT_MSG_RE.test(`${partsText}\n${errText}`)) {
+      if (isDailyLimitTimelineMsg(m)) {
         hiddenIds.add(m.id)
-        const next = raw[i + 1]
-        if (next && next.type === "user" && next.text.trim().toLowerCase() === "continue" && !next.files?.length) {
-          hiddenIds.add(next.id)
+        for (let j = i + 1; j < raw.length && isAutoContinue(raw[j]); j++) {
+          hiddenIds.add(raw[j].id)
+        }
+        continue
+      }
+      if (isAutoContinue(m)) {
+        // Hide stacked "continue" retries or "continue" immediately preceding a hidden limit message
+        const prev = i > 0 ? raw[i - 1] : undefined
+        const next = i + 1 < raw.length ? raw[i + 1] : undefined
+        if ((prev && hiddenIds.has(prev.id)) || isAutoContinue(prev) || (next && isDailyLimitTimelineMsg(next))) {
+          hiddenIds.add(m.id)
         }
       }
     }

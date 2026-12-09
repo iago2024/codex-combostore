@@ -1,4 +1,4 @@
-﻿import {
+import {
   createEffect,
   createMemo,
   createResource,
@@ -51,13 +51,14 @@ const handledLimitMsgIds = new Set<string>()
 
 function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
   const [rotating, setRotating] = createSignal(false)
+  const [installingWarp, setInstallingWarp] = createSignal(false)
   const [label, setLabel] = createSignal("Reset Diário")
   const [state, setState] = createSignal<WarpState>({
     warpKeeper: true,
     zenGuard: true,
     autoResume: true,
     autoRepair: true,
-    warpInstalled: false,
+    warpInstalled: true,
     pythonFound: true,
     mode: "warp",
     lastMessage: "",
@@ -108,19 +109,25 @@ function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
     if (!sessionID || !data || !props.controller) return
     const msgs = data.session.message.list(sessionID)
     const last = msgs[msgs.length - 1]
-    if (!last || last.type !== "assistant") return
-    if (!last.time?.completed) return
+    if (!last || last.type === "user") return
+    const anyLast = last as unknown as {
+      type: string
+      id: string
+      time?: { completed?: number }
+      content?: Array<{ type?: string; text?: string }>
+      text?: string
+      description?: string
+      error?: unknown
+    }
+    if (anyLast.type === "assistant" && !anyLast.time?.completed && !anyLast.error) return
 
-    const parts = last.content ?? []
+    const parts = anyLast.content ?? []
     const text = parts
-      .map((p) => (p.type === "text" ? p.text : ""))
+      .map((p) => (p.type === "text" ? (p.text ?? "") : ""))
       .filter(Boolean)
       .join("\n")
-    const errText =
-      (last.error as { data?: { message?: string }; message?: string } | undefined)?.data?.message ??
-      (last.error as { message?: string } | undefined)?.message ??
-      ""
-    const combined = `${text}\n${errText}`
+    const errText = anyLast.error ? JSON.stringify(anyLast.error) : ""
+    const combined = `${text}\n${anyLast.text ?? ""}\n${anyLast.description ?? ""}\n${errText}`
 
     if (!DAILY_LIMIT_REGEX.test(combined)) {
       if (text.trim().length > 0) autoBurstCount = 0
@@ -133,7 +140,7 @@ function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
       autoBurstWindowStart = now
       autoBurstCount = 0
     }
-    if (autoBurstCount >= 4) return
+    if (autoBurstCount >= 8) return
 
     handledLimitMsgIds.add(last.id)
     autoBurstCount += 1
@@ -156,25 +163,49 @@ function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
     })()
   })
 
+  const installWarpNow = async () => {
+    if (installingWarp()) return
+    setInstallingWarp(true)
+    try {
+      await callWarp({ action: "installWarp" })
+    } finally {
+      setInstallingWarp(false)
+    }
+  }
+
   return (
-    <button
-      type="button"
-      onClick={() => void rotateNow()}
-      disabled={rotating()}
-      title={state().lastMessage || "Rotaciona automaticamente pelo melhor caminho (WARP ou Tor)"}
-      class="flex h-7 items-center gap-1.5 rounded-full border border-v2-border-border-base bg-v2-background-bg-layer-01 px-2.5 text-[11px] font-medium text-v2-text-text-base transition hover:border-v2-border-border-strong disabled:opacity-60"
-    >
-      <span
-        class={`inline-block h-2 w-2 rounded-full transition ${
-          rotating()
-            ? "animate-pulse bg-v2-text-text-accent-hover shadow-[0_0_8px_var(--v2-text-text-accent)]"
-            : state().warpKeeper || state().zenGuard
-              ? "bg-v2-text-text-accent shadow-[0_0_6px_var(--v2-text-text-accent)]"
-              : "bg-v2-text-text-faint"
-        }`}
-      />
-      <span>{label()}</span>
-    </button>
+    <div class="flex items-center gap-1.5">
+      <Show when={!state().warpInstalled}>
+        <button
+          type="button"
+          onClick={() => void installWarpNow()}
+          disabled={installingWarp()}
+          title={state().lastMessage || "Baixar e instalar Cloudflare WARP automaticamente"}
+          class="flex h-7 items-center gap-1.5 rounded-full border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-2.5 text-[11px] font-medium text-v2-text-text-accent transition hover:bg-v2-background-bg-layer-03 disabled:opacity-60"
+        >
+          <span class={`inline-block h-2 w-2 rounded-full ${installingWarp() ? "animate-pulse bg-amber-400" : "bg-amber-400"}`} />
+          <span>{installingWarp() ? "Instalando WARP..." : "Instalar WARP"}</span>
+        </button>
+      </Show>
+      <button
+        type="button"
+        onClick={() => void rotateNow()}
+        disabled={rotating()}
+        title={state().lastMessage || "Rotaciona automaticamente pelo melhor caminho (WARP ou Tor)"}
+        class="flex h-7 items-center gap-1.5 rounded-full border border-v2-border-border-base bg-v2-background-bg-layer-01 px-2.5 text-[11px] font-medium text-v2-text-text-base transition hover:border-v2-border-border-strong disabled:opacity-60"
+      >
+        <span
+          class={`inline-block h-2 w-2 rounded-full transition ${
+            rotating()
+              ? "animate-pulse bg-v2-text-text-accent-hover shadow-[0_0_8px_var(--v2-text-text-accent)]"
+              : state().warpKeeper || state().zenGuard
+                ? "bg-v2-text-text-accent shadow-[0_0_6px_var(--v2-text-text-accent)]"
+                : "bg-v2-text-text-faint"
+          }`}
+        />
+        <span>{label()}</span>
+      </button>
+    </div>
   )
 }
 

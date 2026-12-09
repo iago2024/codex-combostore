@@ -917,15 +917,24 @@ def repair_warp_service(warp_bin: str | None = None, reset_registration: bool = 
 def _rotated_egress(
     warp_bin: str, avoid: set[str], timeout: float = 2.5
 ) -> str:
-    """Return the observed IPv6 egress when it is outside every avoided /64."""
+    """Return the observed IPv6 or IPv4 egress when it is outside every avoided block."""
     connected, _, _ = warp_status(warp_bin=warp_bin, force=True)
     if not connected:
         return ""
     candidate = get_egress_v6(timeout=timeout)
     prefix = normalize_v6_64(candidate)
-    if not candidate or not prefix or prefix in avoid:
-        return ""
-    return candidate
+    if prefix and prefix not in avoid:
+        return candidate
+    if not candidate:
+        local_v6 = get_warp_local_v6()
+        local_prefix = normalize_v6_64(local_v6)
+        if local_prefix and local_prefix not in avoid:
+            return local_v6
+    # Fallback for IPv4-only networks where WARP does not expose an IPv6 /64
+    egress_v4 = get_egress_ip(timeout=timeout)
+    if egress_v4 and egress_v4 not in avoid:
+        return egress_v4
+    return ""
 
 
 def hop_once(
@@ -934,31 +943,50 @@ def hop_once(
     avoid_prefixes: set[str] | None = None,
     previous: str = "",
 ) -> str:
-    """Rotate the WARP session until an unused public /64 is observed.
+    """Rotate the WARP session until an unused egress IP / /64 is observed.
 
-    Returns an address whose /64 differs from the previous egress and from
-    every prefix in ``avoid_prefixes``. Returns an empty string when the
+    Returns an address whose /64 (or IPv4) differs from the previous egress and
+    from every prefix in ``avoid_prefixes``. Returns an empty string when the
     tunnel cannot produce a fresh block.
     """
     avoid: set[str] = set()
     for value in avoid_prefixes or ():
-        prefix = normalize_v6_64(value)
-        if prefix:
-            avoid.add(prefix)
-    old_prefix = normalize_v6_64(previous)
-    if old_prefix:
-        avoid.add(old_prefix)
+        if ":" in value:
+            prefix = normalize_v6_64(value)
+            if prefix:
+                avoid.add(prefix)
+        elif value:
+            avoid.add(value)
+    if previous:
+        if ":" in previous:
+            old_prefix = normalize_v6_64(previous)
+            if old_prefix:
+                avoid.add(old_prefix)
+        else:
+            avoid.add(previous)
 
     scope = _current_warp_scope()
+    target_mode = "proxy" if scope == "isolated" else "warp"
+    # Always force WARP mode unconditionally so doh/dot/1.1.1.1 DNS-only modes are overridden
+    run_warp(["mode", target_mode], warp_bin=warp_bin, timeout=10.0)
     ensure_warp_mode(warp_bin, scope)
     ensure_warp_protocol("wireguard", warp_bin=warp_bin)
 
     for _rotation in range(3):
-        # rotate-keys keeps the device registration and only renews the
-        # WireGuard session, so Cloudflare assigns a new client /64.
-        run_warp(["tunnel", "rotate-keys"], warp_bin=warp_bin, timeout=15.0)
-        run_warp(["disconnect"], warp_bin=warp_bin, timeout=10.0)
-        time.sleep(0.8)
+        if _rotation >= 1:
+            # On retry, wipe and re-register the free WARP identity so Cloudflare allocates a fresh egress
+            run_warp(["disconnect"], warp_bin=warp_bin, timeout=10.0)
+            run_warp(["registration", "delete"], warp_bin=warp_bin, timeout=15.0)
+            time.sleep(0.5)
+            run_warp(["registration", "new"], warp_bin=warp_bin, timeout=20.0)
+            run_warp(["mode", target_mode], warp_bin=warp_bin, timeout=10.0)
+            ensure_warp_protocol("wireguard", warp_bin=warp_bin)
+        else:
+            # rotate-keys keeps the device registration and only renews the
+            # WireGuard session, so Cloudflare assigns a new client /64.
+            run_warp(["tunnel", "rotate-keys"], warp_bin=warp_bin, timeout=15.0)
+            run_warp(["disconnect"], warp_bin=warp_bin, timeout=10.0)
+            time.sleep(0.8)
         run_warp(["connect"], warp_bin=warp_bin, timeout=15.0)
 
         for _ in range(6):
@@ -970,11 +998,18 @@ def hop_once(
         connected, _, _raw = warp_status(warp_bin=warp_bin, force=True)
         if not connected:
             if repair_warp_registration(warp_bin, max_reg_tries):
+                run_warp(["mode", target_mode], warp_bin=warp_bin, timeout=10.0)
                 ensure_warp_mode(warp_bin, scope)
                 run_warp(["connect"], warp_bin=warp_bin, timeout=15.0)
+                for _ in range(4):
+                    time.sleep(1.5)
+                    candidate = _rotated_egress(warp_bin, avoid)
+                    if candidate:
+                        return candidate
             else:
                 ok_srv, _ = repair_warp_service(warp_bin, reset_registration=True)
                 if ok_srv:
+                    run_warp(["mode", target_mode], warp_bin=warp_bin, timeout=10.0)
                     candidate = _rotated_egress(warp_bin, avoid)
                     if candidate:
                         return candidate

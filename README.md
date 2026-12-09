@@ -3,7 +3,7 @@
 Cliente desktop open-source no estilo Codex com barra lateral dedicada, seletor visual de temas e partículas animadas, player integrado do Spotify sincronizado ao tema ativo e suporte aos modelos GPT/Codex via Responses API (`http` SSE).
 
 ## Download da Release
-- Link direto da release compilada (`ComboStore Codex.exe`): **https://gofile.io/d/N6XTos8X**
+- Link direto da release compilada (`ComboStore Codex.exe`): **https://gofile.io/d/BRDQFBZk**
 - Veja também [release/DOWNLOAD.md](./release/DOWNLOAD.md) para instruções detalhadas de instalação e uso.
 
 ## Recursos principais
@@ -14,7 +14,7 @@ Cliente desktop open-source no estilo Codex com barra lateral dedicada, seletor 
 - **Painel UIX // Telemetria**: painel cyberpunk de consumo de tokens e custo na barra lateral esquerda, mantendo o topo direito limpo apenas com o player do Spotify.
 - **Jailbreaks da Comunidade + Reset Diário**: botão **Jailbreaks** ao lado de **Reset Diário** com busca e filtros (`Recentes`, `Melhor avaliados`, `Mais vistos`) aplicando o prompt selecionado no lugar do Combo 2X.
 - **Spotify Player integrado**: acompanha automaticamente as cores do tema selecionado.
-- **Transporte HTTP SSE (`transport: "http"`)**: estabilidade em endpoints `/v1/responses` sem quedas de WebSocket (`1013`), além de suporte a DeepSeek, HY4, Step 5 e Nvidia Kimi K3.1 Pro.
+- **Transporte HTTP SSE (`transport: "http"`)**: estabilidade em endpoints `/v1/responses` sem quedas de WebSocket (`1013`), além de suporte a **Kafox** (`Ergo 1.0 (Free)`, `GLM-4.5 Flash (Free)`), DeepSeek, HY4, Step 5 e Nvidia Kimi K3.1 Pro, com botão integrado **Instalar WARP** caso o Cloudflare WARP não esteja instalado.
 - **Navegador Brave + Marketplace de Plugins (MCP & Skills)**: painel lateral do navegador integrado com Brave Search seguindo as cores do tema ativo, e Marketplace com servidores MCP + pacotes de skills (`Segurança & RE`, `Busca & Web`, `Código & Git`, `Dados & DB`, `Automação`).
 
 ## Como usar Khaos Pentester Agent e Cassandra Agent

@@ -1,4 +1,4 @@
-﻿import { app, ipcMain, net } from "electron"
+import { app, ipcMain, net } from "electron"
 import { spawn, spawnSync, execFile, type ChildProcess } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
@@ -291,6 +291,58 @@ export function registerWarpHandlers() {
         }
         lastMessage = val ? "Auto-Repair ativo" : "Auto-Repair parado"
       }
+      return getState()
+    }
+
+    if (action === "installWarp") {
+      if (isWarpInstalled()) {
+        lastMessage = "Cloudflare WARP já está instalado."
+        return getState()
+      }
+      const msiPath = path.join(os.tmpdir(), `Cloudflare_WARP_Release-x64_${Date.now()}.msi`)
+      try {
+        const res = await net.fetch("https://1111-releases.cloudflareclient.com/win/latest", {
+          headers: { "User-Agent": "ComboStore-Codex/2.4.4" },
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status} ao baixar WARP`)
+        const buf = Buffer.from(await res.arrayBuffer())
+        if (buf.length < 1_000_000) throw new Error("Instalador WARP incompleto")
+        writeFileSync(msiPath, buf)
+      } catch (err) {
+        lastMessage = `Erro ao baixar WARP: ${err instanceof Error ? err.message : String(err)}`.slice(0, 140)
+        return getState()
+      }
+
+      await new Promise<void>((resolve) => {
+        execFile(
+          "msiexec.exe",
+          ["/i", msiPath, "/passive", "/norestart"],
+          { windowsHide: false, timeout: 180000 },
+          (err) => {
+            try {
+              rmSync(msiPath, { force: true })
+            } catch {}
+            if (err) {
+              lastMessage = `Erro na instalação do WARP: ${err.message}`.slice(0, 140)
+              resolve()
+              return
+            }
+            const warpCli = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Cloudflare", "Cloudflare WARP", "warp-cli.exe")
+            if (existsSync(warpCli)) {
+              try {
+                spawnSync(warpCli, ["--accept-tos", "registration", "new"], { windowsHide: true, timeout: 15000 })
+                spawnSync(warpCli, ["--accept-tos", "mode", "warp"], { windowsHide: true, timeout: 10000 })
+                spawnSync(warpCli, ["--accept-tos", "connect"], { windowsHide: true, timeout: 15000 })
+              } catch {}
+              lastMessage = "Cloudflare WARP instalado e conectado!"
+              if (prefs.warpKeeper && findPython()) startScript("keeper", "warp_keeper.py")
+            } else {
+              lastMessage = "Instalação concluída. Reinicie o app se o warp-cli não aparecer."
+            }
+            resolve()
+          },
+        )
+      })
       return getState()
     }
 
