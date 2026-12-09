@@ -195,17 +195,18 @@ export function registerWarpHandlers() {
   if (registered) return
   registered = true
 
+  const autoMode: EgressMode = isWarpInstalled() ? "warp" : "tor"
   const prefs: WarpPrefs = {
     warpKeeper: true,
     zenGuard: true,
     autoResume: true,
     autoRepair: true,
-    mode: "tor",
+    mode: autoMode,
   }
   savePrefs(prefs)
   autoResumeEnabled = true
   autoRepairEnabled = true
-  writeEgressMode("tor")
+  writeEgressMode(autoMode)
 
   if (findPython()) {
     writeFlagJson("auto_resume.json", autoResumeEnabled)
