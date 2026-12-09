@@ -1,4 +1,4 @@
-import { app } from "electron"
+﻿import { app } from "electron"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import nodePath from "node:path"
 import type { Endpoint } from "@opencode/client/service"
@@ -79,6 +79,7 @@ const CODEX_GPT_CONFIG = {
   $schema: "https://opencode.ai/config.json",
   enabled_providers: ["openai", "opencode", "nvidia-kimi"],
   model: "openai/gpt-6.1-sol",
+  small_model: "opencode/hy4-flash-free",
   provider: {
     opencode: {
       whitelist: [
@@ -291,16 +292,15 @@ function codexConfigEnv(): Record<string, string> {
 function sidecarProxyEnv(): Record<string, string> | undefined {
   try {
     const file = nodePath.join(process.env.LOCALAPPDATA ?? process.cwd(), "opencode-unlimited", "egress_mode.json")
-    if (!existsSync(file)) return undefined
-    const cfg = JSON.parse(readFileSync(file, "utf8")) as { mode?: string; warp_scope?: string }
-    const mode = cfg?.mode ?? "warp"
+    const cfg = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { mode?: string; warp_scope?: string }) : {}
+    const mode = cfg?.mode ?? "tor"
     if (mode === "tor" || mode === "custom" || (mode === "warp" && cfg?.warp_scope === "isolated")) {
       const proxy = "http://127.0.0.1:41987"
       return {
         HTTP_PROXY: proxy,
         HTTPS_PROXY: proxy,
         ALL_PROXY: proxy,
-        NO_PROXY: "127.0.0.1,localhost,::1,0.0.0.0",
+        NO_PROXY: "127.0.0.1,localhost,::1,0.0.0.0,integrate.api.nvidia.com,api.xingchiapi.com,api.infinitemodel.app,gambiarraapi.cloud",
       }
     }
   } catch {}

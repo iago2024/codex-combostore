@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from "electron"
+﻿import { contextBridge, ipcRenderer, webUtils } from "electron"
 import {
   DragCancelEvent,
   IpcTransportPort,
@@ -32,4 +32,6 @@ contextBridge.exposeInMainWorld("electron", {
   comboWarp: (payload: unknown) => ipcRenderer.invoke("combostore:warp", payload),
   comboMusicStream: (query: string) => ipcRenderer.invoke("combostore:music:stream", query),
   comboJailbreaks: (endpoint: string) => ipcRenderer.invoke("combostore:jailbreaks", endpoint),
+  comboGptUsage: () => ipcRenderer.invoke("combostore:gpt-usage"),
+  comboClaudeUsage: () => ipcRenderer.invoke("combostore:claude-usage"),
 })

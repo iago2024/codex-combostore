@@ -1,4 +1,4 @@
-import { app, ipcMain } from "electron"
+﻿import { app, ipcMain, net } from "electron"
 import { spawn, spawnSync, execFile, type ChildProcess } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import os from "node:os"
@@ -167,13 +167,13 @@ type WarpPrefs = {
 
 function loadPrefs(): WarpPrefs {
   const defaultMode: EgressMode = "tor"
-  const defaults: WarpPrefs = { warpKeeper: false, zenGuard: true, autoResume: true, autoRepair: true, mode: defaultMode }
+  const defaults: WarpPrefs = { warpKeeper: true, zenGuard: true, autoResume: true, autoRepair: true, mode: defaultMode }
   try {
     const file = path.join(stateDir(), "desktop_prefs.json")
     if (!existsSync(file)) return defaults
     const data = JSON.parse(readFileSync(file, "utf8"))
     return {
-      warpKeeper: typeof data.warpKeeper === "boolean" ? data.warpKeeper : false,
+      warpKeeper: typeof data.warpKeeper === "boolean" ? data.warpKeeper : true,
       zenGuard: typeof data.zenGuard === "boolean" ? data.zenGuard : true,
       autoResume: typeof data.autoResume === "boolean" ? data.autoResume : true,
       autoRepair: typeof data.autoRepair === "boolean" ? data.autoRepair : true,
@@ -196,7 +196,7 @@ export function registerWarpHandlers() {
   registered = true
 
   const prefs: WarpPrefs = {
-    warpKeeper: false,
+    warpKeeper: true,
     zenGuard: true,
     autoResume: true,
     autoRepair: true,
@@ -210,11 +210,11 @@ export function registerWarpHandlers() {
   if (findPython()) {
     writeFlagJson("auto_resume.json", autoResumeEnabled)
     writeFlagJson("auto_repair.json", autoRepairEnabled)
-    if (prefs.mode === "warp" && prefs.warpKeeper) startScript("keeper", "warp_keeper.py")
+    if (prefs.warpKeeper) startScript("keeper", "warp_keeper.py")
     if (prefs.zenGuard) startScript("guard", "zen_guard.py")
     if (autoRepairEnabled) {
       repairTimer = setInterval(() => {
-        if (autoRepairEnabled && readEgressMode() === "warp" && (!procs.keeper || procs.keeper.killed) && prefs.warpKeeper) {
+        if (autoRepairEnabled && (!procs.keeper || procs.keeper.killed) && prefs.warpKeeper) {
           startScript("keeper", "warp_keeper.py")
         }
         if (autoRepairEnabled && (!procs.guard || procs.guard.killed) && prefs.zenGuard) {
@@ -323,7 +323,7 @@ export function registerWarpHandlers() {
   ipcMain.handle("combostore:jailbreaks", async (_evt, endpoint: string) => {
     const clean = typeof endpoint === "string" ? endpoint.replace(/^\/+/, "") : ""
     const url = `https://gambiarraapi.cloud/api/jailbreaks${clean ? `/${clean}` : ""}`
-    const res = await fetch(url, {
+    const res = await net.fetch(url, {
       headers: { Accept: "application/json", "User-Agent": "ComboStore-Codex/2.4.4" },
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -331,9 +331,9 @@ export function registerWarpHandlers() {
   })
 
   ipcMain.handle("combostore:gpt-usage", async () => {
-    const key = findXingchiApiKey()
+    const key = findProviderApiKey("xingchiapi.com", "XINGCHI_API_KEY")
     if (!key) return { error: "API Key GPT não encontrada em opencode.json" }
-    const res = await fetch("https://api.xingchiapi.com/v1/usage", {
+    const res = await net.fetch("https://api.xingchiapi.com/v1/usage", {
       headers: {
         Authorization: `Bearer ${key}`,
         Accept: "application/json",
@@ -343,10 +343,24 @@ export function registerWarpHandlers() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return res.json()
   })
+
+  ipcMain.handle("combostore:claude-usage", async () => {
+    const key = findProviderApiKey("infinitemodel.app", "INFINITEMODEL_API_KEY")
+    if (!key) return { hidden: true }
+    const res = await net.fetch("https://api.infinitemodel.app/v1/usage", {
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "x-api-key": key,
+        Accept: "application/json",
+      },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return res.json()
+  })
 }
 
-function findXingchiApiKey(): string | undefined {
-  if (process.env.XINGCHI_API_KEY) return process.env.XINGCHI_API_KEY
+function findProviderApiKey(domainMatch: string, envVar: string): string | undefined {
+  if (process.env[envVar]) return process.env[envVar]
   const candidates = [
     path.join(app.getPath("userData"), "xdg-config", "opencode", "opencode.json"),
     path.join(os.homedir(), ".config", "opencode", "opencode.json"),
@@ -360,7 +374,7 @@ function findXingchiApiKey(): string | undefined {
       }
       for (const prov of Object.values(parsed.provider ?? {})) {
         const url = prov.options?.baseURL || prov.api || ""
-        if (url.includes("xingchiapi.com") && prov.options?.apiKey) {
+        if (url.includes(domainMatch) && prov.options?.apiKey) {
           return prov.options.apiKey
         }
       }

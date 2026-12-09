@@ -79,6 +79,7 @@ const CODEX_GPT_CONFIG = {
   $schema: "https://opencode.ai/config.json",
   enabled_providers: ["openai", "opencode", "nvidia-kimi"],
   model: "openai/gpt-6.1-sol",
+  small_model: "opencode/hy4-flash-free",
   provider: {
     opencode: {
       whitelist: [
@@ -93,7 +94,7 @@ const CODEX_GPT_CONFIG = {
       npm: "@ai-sdk/openai-compatible",
       api: "https://integrate.api.nvidia.com/v1",
       options: {
-        apiKey: "YOUR_NVIDIA_API_KEY",
+        apiKey: process.env.NVIDIA_API_KEY ?? "",
         baseURL: "https://integrate.api.nvidia.com/v1",
       },
       models: {
@@ -120,7 +121,7 @@ const CODEX_GPT_CONFIG = {
     openai: {
       options: {
         baseURL: "https://api.xingchiapi.com/v1",
-        apiKey: "YOUR_XINGCHI_API_KEY",
+        apiKey: process.env.OPENAI_API_KEY ?? "",
         transport: "http",
       },
       whitelist: [
@@ -299,7 +300,7 @@ function sidecarProxyEnv(): Record<string, string> | undefined {
         HTTP_PROXY: proxy,
         HTTPS_PROXY: proxy,
         ALL_PROXY: proxy,
-        NO_PROXY: "127.0.0.1,localhost,::1,0.0.0.0",
+        NO_PROXY: "127.0.0.1,localhost,::1,0.0.0.0,integrate.api.nvidia.com,api.xingchiapi.com,api.infinitemodel.app,gambiarraapi.cloud",
       }
     }
   } catch {}
@@ -428,4 +429,3 @@ function endpoint(url: string | undefined) {
 
   return { url, hostname: parsed.hostname, port: parsed.port }
 }
-

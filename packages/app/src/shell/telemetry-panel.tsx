@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
+﻿import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { codexThemeState } from "./codex-themes"
 
 export interface TelemetryStats {
@@ -28,6 +28,14 @@ interface GptUsageInfo {
       total_tokens?: number
     }
   }
+}
+
+interface ClaudeUsageInfo {
+  hidden?: boolean
+  error?: string
+  plano?: { nome?: string; status?: string; expiraEm?: string }
+  hoje?: { valorBrl?: number; requisicoes?: number }
+  saldo?: { disponivelBrl?: number; concessaoBrl?: number; gastoNoCicloBrl?: number; permitido?: boolean }
 }
 
 let externalStatsReader: (() => TelemetryStats) | undefined
@@ -163,6 +171,68 @@ async function fetchGptUsage(): Promise<GptUsageInfo> {
   return (await res.json()) as GptUsageInfo
 }
 
+async function fetchClaudeUsage(): Promise<ClaudeUsageInfo> {
+  const electron = (window as unknown as { electron?: { comboClaudeUsage?: () => Promise<ClaudeUsageInfo> } }).electron
+  if (electron?.comboClaudeUsage) {
+    return electron.comboClaudeUsage()
+  }
+
+  let apiKey = ""
+  try {
+    apiKey = (window as unknown as { __comboMobileClaudeKey?: string }).__comboMobileClaudeKey || ""
+    if (!apiKey) {
+      const savedUrl = localStorage.getItem("combostore.mobile.baseUrl") || ""
+      const savedKey = localStorage.getItem("combostore.mobile.apiKey") || ""
+      if (savedUrl.includes("infinitemodel.app") && savedKey) apiKey = savedKey
+    }
+  } catch {}
+
+  if (!apiKey) return { hidden: true }
+
+  const url = "https://api.infinitemodel.app/v1/usage"
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    "x-api-key": apiKey,
+    Accept: "application/json",
+  }
+
+  const android = (window as unknown as { ComboAndroid?: ComboAndroidHttp }).ComboAndroid
+  if (android?.httpGetAsync) {
+    const w = window as unknown as Record<string, (id: string, raw: string) => void>
+    return new Promise<ClaudeUsageInfo>((resolve, reject) => {
+      const reqId = `cld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      const prev = w.__comboGetCb
+      const timer = window.setTimeout(() => {
+        w.__comboGetCb = prev
+        reject(new Error("Timeout ao consultar saldo Claude"))
+      }, 15000)
+      w.__comboGetCb = (id, raw) => {
+        if (id !== reqId) {
+          prev?.(id, raw)
+          return
+        }
+        window.clearTimeout(timer)
+        w.__comboGetCb = prev
+        try {
+          const parsed = JSON.parse(raw) as { status: number; body: string }
+          if (parsed.status >= 200 && parsed.status < 300) {
+            resolve(JSON.parse(parsed.body) as ClaudeUsageInfo)
+          } else {
+            reject(new Error(`HTTP ${parsed.status}`))
+          }
+        } catch {
+          reject(new Error("Resposta inválida"))
+        }
+      }
+      android.httpGetAsync!(reqId, url, JSON.stringify(headers))
+    })
+  }
+
+  const res = await fetch(url, { headers })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()) as ClaudeUsageInfo
+}
+
 function fmtNum(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
@@ -174,14 +244,17 @@ export function CodexTelemetryPanel(props: { open: boolean; onClose: () => void 
   const [tick, setTick] = createSignal(0)
   const [gptUsage, setGptUsage] = createSignal<GptUsageInfo | null>(null)
   const [gptLoading, setGptLoading] = createSignal(false)
+  const [claudeUsage, setClaudeUsage] = createSignal<ClaudeUsageInfo | null>(null)
 
   const refreshGpt = async () => {
     setGptLoading(true)
     try {
-      const data = await fetchGptUsage()
-      setGptUsage(data)
-    } catch (err) {
-      setGptUsage({ error: err instanceof Error ? err.message : "Erro ao consultar saldo" })
+      const [gpt, claude] = await Promise.all([
+        fetchGptUsage().catch((err) => ({ error: err instanceof Error ? err.message : "Erro ao consultar saldo" })),
+        fetchClaudeUsage().catch((err) => ({ error: err instanceof Error ? err.message : "Erro ao consultar Claude" })),
+      ])
+      setGptUsage(gpt)
+      setClaudeUsage(claude)
     } finally {
       setGptLoading(false)
     }
@@ -315,6 +388,42 @@ export function CodexTelemetryPanel(props: { open: boolean; onClose: () => void 
                 </div>
               </Show>
             </div>
+
+            <Show when={claudeUsage() && !claudeUsage()?.hidden}>
+              <div class="rounded-[10px] border border-v2-border-border-strong bg-v2-background-bg-layer-01 p-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-semibold tracking-wider text-v2-text-text-muted uppercase">
+                    Saldo Claude (Tempo Real)
+                  </span>
+                  <span class="font-mono text-[10px] text-v2-text-text-muted">
+                    {claudeUsage()?.plano?.nome || "Passe"}
+                  </span>
+                </div>
+                <Show
+                  when={!claudeUsage()?.error && typeof claudeUsage()?.saldo?.disponivelBrl === "number"}
+                  fallback={
+                    <div class="mt-1 text-[11px] text-v2-text-text-muted">{claudeUsage()?.error || "—"}</div>
+                  }
+                >
+                  <div class="mt-1 flex items-baseline justify-between">
+                    <span
+                      class="font-mono text-[20px] font-black"
+                      style={{
+                        color:
+                          (claudeUsage()?.saldo?.disponivelBrl ?? 0) <= 0 || claudeUsage()?.saldo?.permitido === false
+                            ? "#ff5c70"
+                            : theme().accentText,
+                      }}
+                    >
+                      R$ {claudeUsage()!.saldo!.disponivelBrl!.toFixed(2)}
+                    </span>
+                    <span class="font-mono text-[10px] text-v2-text-text-muted">
+                      Hoje: R$ {(claudeUsage()?.hoje?.valorBrl ?? 0).toFixed(2)}
+                    </span>
+                  </div>
+                </Show>
+              </div>
+            </Show>
 
             <div class="grid grid-cols-2 gap-2.5">
               <div class="rounded-[10px] border border-v2-border-border-base bg-v2-background-bg-layer-01 p-3">

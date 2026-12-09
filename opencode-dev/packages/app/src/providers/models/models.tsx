@@ -1,4 +1,4 @@
-import { type Accessor, createMemo } from "solid-js"
+﻿import { type Accessor, createMemo } from "solid-js"
 import { createSimpleContext } from "@opencode/ui/context"
 import { useProviders } from "@/providers/catalog/providers"
 import { useGlobal } from "@/runtime/server/runtime"
@@ -74,10 +74,13 @@ export const ALLOWED_OPENCODE_MODELS = new Set([
   "step-5-preview-free",
 ])
 
+export const ALLOWED_CLAUDE_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"])
+
 export function isAllowedCodexModel(providerID: string, modelID: string) {
   if (providerID === "openai") return ALLOWED_CODEX_MODELS.has(modelID)
   if (providerID === "opencode") return ALLOWED_OPENCODE_MODELS.has(modelID)
   if (providerID === "nvidia-kimi") return modelID === "moonshotai/kimi-k3.1-pro"
+  if (providerID === "infinitemodel") return ALLOWED_CLAUDE_MODELS.has(modelID)
   return false
 }
 
@@ -90,7 +93,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
   const available = createMemo(() =>
     providers
       .connected()
-      .filter((p) => p.id === "openai" || p.id === "opencode" || p.id === "nvidia-kimi")
+      .filter((p) => p.id === "openai" || p.id === "opencode" || p.id === "nvidia-kimi" || p.id === "infinitemodel")
       .flatMap((p) =>
         Object.values(p.models)
           .filter((m) => isAllowedCodexModel(p.id, m.id))
