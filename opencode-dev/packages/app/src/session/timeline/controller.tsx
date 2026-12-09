@@ -151,6 +151,14 @@ function isDailyLimitTimelineMsg(m: SessionMessageInfo): boolean {
     const hiddenIds = new Set<string>()
     const isAutoContinue = (msg: SessionMessageInfo | undefined) =>
       !!msg && msg.type === "user" && msg.text.trim().toLowerCase() === "continue" && !msg.files?.length
+    const hasAssistantText = (msg: SessionMessageInfo | undefined) => {
+      if (!msg || msg.type === "user") return false
+      const anyM = msg as unknown as { content?: Array<{ type?: string; text?: string }>; text?: string }
+      const partsText = Array.isArray(anyM.content)
+        ? anyM.content.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join("")
+        : ""
+      return `${partsText}${anyM.text ?? ""}`.trim().length > 0
+    }
 
     for (let i = 0; i < raw.length; i++) {
       const m = raw[i]
@@ -162,10 +170,17 @@ function isDailyLimitTimelineMsg(m: SessionMessageInfo): boolean {
         continue
       }
       if (isAutoContinue(m)) {
-        // Hide stacked "continue" retries or "continue" immediately preceding a hidden limit message
-        const prev = i > 0 ? raw[i - 1] : undefined
-        const next = i + 1 < raw.length ? raw[i + 1] : undefined
-        if ((prev && hiddenIds.has(prev.id)) || isAutoContinue(prev) || (next && isDailyLimitTimelineMsg(next))) {
+        // Look past empty/error assistant messages to catch stacked "continue" retries
+        let k = i - 1
+        while (k >= 0 && raw[k].type !== "user" && !hasAssistantText(raw[k])) k--
+        const prevUserOrReal = k >= 0 ? raw[k] : undefined
+        let f = i + 1
+        while (f < raw.length && raw[f].type !== "user" && !isDailyLimitTimelineMsg(raw[f]) && !hasAssistantText(raw[f])) f++
+        const nextSignificant = f < raw.length ? raw[f] : undefined
+        if (
+          (prevUserOrReal && (hiddenIds.has(prevUserOrReal.id) || isAutoContinue(prevUserOrReal) || isDailyLimitTimelineMsg(prevUserOrReal))) ||
+          (nextSignificant && (isDailyLimitTimelineMsg(nextSignificant) || isAutoContinue(nextSignificant)))
+        ) {
           hiddenIds.add(m.id)
         }
       }
