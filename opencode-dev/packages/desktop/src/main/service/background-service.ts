@@ -77,10 +77,48 @@ const probe = Effect.fn("BackgroundService.probe")(function* () {
 
 const CODEX_GPT_CONFIG = {
   $schema: "https://opencode.ai/config.json",
-  enabled_providers: ["openai", "opencode", "nvidia-kimi"],
+  enabled_providers: ["openai", "infinitemodel", "opencode", "nvidia-kimi"],
   model: "openai/gpt-6.1-sol",
   small_model: "opencode/hy4-flash-free",
   provider: {
+    infinitemodel: {
+      name: "InfiniteModel (Claude)",
+      npm: "@ai-sdk/anthropic",
+      api: "https://api.infinitemodel.app/v1",
+      options: {
+        baseURL: "https://api.infinitemodel.app/v1",
+        apiKey: process.env.OPENAI_API_KEY ?? "",
+      },
+      models: {
+        "claude-opus-5-5": {
+          id: "claude-opus-5-5",
+          name: "Opus 5.5",
+          reasoning: true,
+          tool_call: true,
+          attachment: true,
+          modalities: { input: ["text", "image"], output: ["text"] },
+          limit: { context: 1000000, output: 128000 },
+        },
+        "claude-sonnet-5-5": {
+          id: "claude-sonnet-5-5",
+          name: "Sonnet 5.5",
+          reasoning: true,
+          tool_call: true,
+          attachment: true,
+          modalities: { input: ["text", "image"], output: ["text"] },
+          limit: { context: 1000000, output: 128000 },
+        },
+        "claude-fable-5-1": {
+          id: "claude-fable-5-1",
+          name: "Fable 5.1",
+          reasoning: true,
+          tool_call: true,
+          attachment: true,
+          modalities: { input: ["text", "image"], output: ["text"] },
+          limit: { context: 1000000, output: 128000 },
+        },
+      },
+    },
     opencode: {
       whitelist: [
         "deepseek-v4.1-flash-free",
@@ -269,7 +307,7 @@ function loadInstalledMcpPlugins(configDir: string): Record<string, unknown> {
     const list = JSON.parse(readFileSync(file, "utf8")) as Array<{
       id: string
       enabled?: boolean
-      type?: "local" | "remote"
+      type?: "local" | "remote" | "skills"
       command?: string[]
       url?: string
       environment?: Record<string, string>
@@ -278,7 +316,7 @@ function loadInstalledMcpPlugins(configDir: string): Record<string, unknown> {
     if (!Array.isArray(list)) return {}
     const mcp: Record<string, unknown> = {}
     for (const item of list) {
-      if (!item?.id || item.enabled === false) continue
+      if (!item?.id || item.enabled === false || item.type === "skills") continue
       if (item.type === "remote" && item.url) {
         mcp[item.id] = {
           type: "remote",

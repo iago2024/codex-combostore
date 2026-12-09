@@ -3,7 +3,7 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { ServerConnection } from "@/runtime/server/registry"
 import { codexThemeState } from "./codex-themes"
 
-type PluginCategory = "Todos" | "Busca & Web" | "Código & Git" | "Dados & DB" | "Automação" | "Produtividade"
+type PluginCategory = "Todos" | "Segurança & RE" | "Busca & Web" | "Código & Git" | "Dados & DB" | "Automação" | "Produtividade"
 
 interface MarketplacePlugin {
   id: string
@@ -12,13 +12,15 @@ interface MarketplacePlugin {
   category: Exclude<PluginCategory, "Todos">
   badge: string
   description: string
-  type: "local" | "remote"
+  type: "local" | "remote" | "skills"
   command?: string[]
   url?: string
+  skillDirs?: string[]
   envPrompt?: {
     key: string
     label: string
     placeholder: string
+    defaultValue?: string
     secret?: boolean
   }
   argPrompt?: {
@@ -32,14 +34,42 @@ interface InstalledPlugin {
   id: string
   name?: string
   enabled: boolean
-  type: "local" | "remote"
+  type: "local" | "remote" | "skills"
   command?: string[]
   url?: string
+  skillDirs?: string[]
   environment?: Record<string, string>
   headers?: Record<string, string>
 }
 
 const CATALOG: MarketplacePlugin[] = [
+  {
+    id: "khaos",
+    name: "Khaos Pentester Agent",
+    author: "henriqqw",
+    category: "Segurança & RE",
+    badge: "MCP · 175 tools",
+    description: "Agente autônomo de pentest com servidor MCP (175 ferramentas) e skills operacionais.",
+    type: "local",
+    command: ["node", "C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\Khaos-Pentester-Agent\\mcp\\dist\\index.js"],
+    skillDirs: ["C:\\Users\\Administrator\\.gemini\\antigravity\\scratch\\Khaos-Pentester-Agent\\.agents\\skills"],
+    envPrompt: {
+      key: "KHAOS_API_BASE_URL",
+      label: "Khaos Backend API URL",
+      placeholder: "http://127.0.0.1:8080",
+      defaultValue: "http://127.0.0.1:8080",
+    },
+  },
+  {
+    id: "cassandra-agent",
+    name: "Cassandra Agent (Mythos 5.2)",
+    author: "Cassandra",
+    category: "Segurança & RE",
+    badge: "Skills · 100+",
+    description: "Pacote completo de skills de Engenharia Reversa, Game Security, Anti-Debug, Red Team e Exploits.",
+    type: "skills",
+    skillDirs: ["E:\\DOWNLOAD\\cassandra-agent-main (1)\\cassandra-agent-main\\cassandra-skill"],
+  },
   {
     id: "context7",
     name: "Context7 Docs",
@@ -187,7 +217,7 @@ const CATALOG: MarketplacePlugin[] = [
   },
 ]
 
-const CATEGORIES: PluginCategory[] = ["Todos", "Busca & Web", "Código & Git", "Dados & DB", "Automação", "Produtividade"]
+const CATEGORIES: PluginCategory[] = ["Todos", "Segurança & RE", "Busca & Web", "Código & Git", "Dados & DB", "Automação", "Produtividade"]
 const LOCAL_STORAGE_KEY = "combostore.plugins.v1"
 
 type ElectronPluginsApi = {
@@ -281,6 +311,7 @@ export function CodexPluginMarketplacePanel(props: { open: boolean; onClose: () 
   const isInstalled = (id: string) => installed().find((x) => x.id === id)
 
   const syncLiveMcp = async (plugin: InstalledPlugin, enable: boolean) => {
+    if (plugin.type === "skills") return true
     if (!globalRuntime) return false
     try {
       let synced = false
@@ -332,6 +363,7 @@ export function CodexPluginMarketplacePanel(props: { open: boolean; onClose: () 
         type: item.type,
         command: cmd,
         url: item.url,
+        skillDirs: item.skillDirs,
         environment: env,
       }
 
@@ -580,7 +612,7 @@ export function CodexPluginMarketplacePanel(props: { open: boolean; onClose: () 
                               onClick={() => {
                                 if (needsInput()) {
                                   setConfiguringId(isConfiguring() ? null : item.id)
-                                  setConfigValue(item.argPrompt?.defaultValue ?? "")
+                                  setConfigValue(item.envPrompt?.defaultValue ?? item.argPrompt?.defaultValue ?? "")
                                 } else {
                                   void installCatalogPlugin(item)
                                 }

@@ -1,6 +1,6 @@
 ﻿import { app, ipcMain, net } from "electron"
 import { spawn, spawnSync, execFile, type ChildProcess } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
@@ -369,9 +369,10 @@ export function registerWarpHandlers() {
           id: string
           name?: string
           enabled?: boolean
-          type?: "local" | "remote"
+          type?: "local" | "remote" | "skills"
           command?: string[]
           url?: string
+          skillDirs?: string[]
           environment?: Record<string, string>
           headers?: Record<string, string>
         }
@@ -380,19 +381,48 @@ export function registerWarpHandlers() {
       },
     ) => {
       const configDir = path.join(app.getPath("userData"), "xdg-config", "opencode")
+      const skillsRoot = path.join(configDir, "skills")
       const pluginsFile = path.join(configDir, "combostore-plugins.json")
       const opencodeFile = path.join(configDir, "opencode.json")
       mkdirSync(configDir, { recursive: true })
+      mkdirSync(skillsRoot, { recursive: true })
 
       type StoredPlugin = {
         id: string
         name?: string
         enabled: boolean
-        type: "local" | "remote"
+        type: "local" | "remote" | "skills"
         command?: string[]
         url?: string
+        skillDirs?: string[]
         environment?: Record<string, string>
         headers?: Record<string, string>
+      }
+
+      const syncSkills = (list: StoredPlugin[]) => {
+        const prefix = "cs-"
+        try {
+          for (const entry of readdirSync(skillsRoot, { withFileTypes: true })) {
+            if (entry.name.startsWith(prefix)) {
+              rmSync(path.join(skillsRoot, entry.name), { recursive: true, force: true })
+            }
+          }
+          for (const item of list) {
+            if (!item.enabled || !Array.isArray(item.skillDirs)) continue
+            for (const dir of item.skillDirs) {
+              if (!dir || !existsSync(dir)) continue
+              for (const sub of readdirSync(dir, { withFileTypes: true })) {
+                if (!sub.isDirectory()) continue
+                const skillSrc = path.join(dir, sub.name)
+                if (!existsSync(path.join(skillSrc, "SKILL.md"))) continue
+                const linkPath = path.join(skillsRoot, `${prefix}${item.id}-${sub.name}`)
+                try {
+                  symlinkSync(skillSrc, linkPath, "junction")
+                } catch {}
+              }
+            }
+          }
+        } catch {}
       }
 
       const readList = (): StoredPlugin[] => {
@@ -407,12 +437,13 @@ export function registerWarpHandlers() {
 
       const writeAll = (list: StoredPlugin[]) => {
         writeFileSync(pluginsFile, JSON.stringify(list, null, 2), "utf-8")
+        syncSkills(list)
         if (existsSync(opencodeFile)) {
           try {
             const cfg = JSON.parse(readFileSync(opencodeFile, "utf-8")) as Record<string, unknown>
             const mcp: Record<string, unknown> = {}
             for (const item of list) {
-              if (!item.id || !item.enabled) continue
+              if (!item.id || !item.enabled || item.type === "skills") continue
               if (item.type === "remote" && item.url) {
                 mcp[item.id] = {
                   type: "remote",
@@ -446,9 +477,10 @@ export function registerWarpHandlers() {
           id: p.id,
           name: p.name ?? p.id,
           enabled: p.enabled ?? true,
-          type: p.type === "remote" ? "remote" : "local",
+          type: p.type === "remote" ? "remote" : p.type === "skills" ? "skills" : "local",
           command: p.command,
           url: p.url,
+          skillDirs: p.skillDirs,
           environment: p.environment,
           headers: p.headers,
         }
