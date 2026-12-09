@@ -1,6 +1,8 @@
 import { app, BrowserWindow, ipcMain, net, shell } from "electron"
 import { spawn, spawnSync, execFile, type ChildProcess } from "node:child_process"
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import http from "node:http"
+import nodeNet from "node:net"
 import os from "node:os"
 import path from "node:path"
 
@@ -17,11 +19,194 @@ type WarpState = {
   lastMessage: string
 }
 
-const procs: { keeper?: ChildProcess; guard?: ChildProcess } = {}
+const procs: { keeper?: ChildProcess; guard?: ChildProcess; usque?: ChildProcess } = {}
 let autoResumeEnabled = false
 let autoRepairEnabled = true
 let lastMessage = ""
 let repairTimer: ReturnType<typeof setInterval> | undefined
+let relayServer: http.Server | undefined
+let usqueActive = false
+const RELAY_PORT = 41987
+const USQUE_PORT = 41988
+
+function findUsqueBin(): string | undefined {
+  const candidates = [
+    path.join(process.resourcesPath ?? "", "usque.exe"),
+    path.resolve(import.meta.dirname, "../../resources/usque.exe"),
+  ]
+  return candidates.find((p) => p && existsSync(p))
+}
+
+function waitForPort(port: number, timeoutMs = 12000): Promise<boolean> {
+  const start = Date.now()
+  return new Promise((resolve) => {
+    const check = () => {
+      const sock = nodeNet.connect({ host: "127.0.0.1", port })
+      sock.once("connect", () => {
+        sock.destroy()
+        resolve(true)
+      })
+      sock.once("error", () => {
+        sock.destroy()
+        if (Date.now() - start >= timeoutMs) resolve(false)
+        else setTimeout(check, 250)
+      })
+    }
+    check()
+  })
+}
+
+function startEmbeddedRelay() {
+  if (relayServer) return
+  const server = http.createServer((req, res) => {
+    const targetUrl = req.url || "/"
+    let parsed: URL
+    try {
+      parsed = new URL(targetUrl)
+    } catch {
+      res.writeHead(400)
+      res.end("Bad Request")
+      return
+    }
+    const useUpstream = usqueActive && !!procs.usque && !procs.usque.killed
+    const options: http.RequestOptions = useUpstream
+      ? {
+          host: "127.0.0.1",
+          port: USQUE_PORT,
+          method: req.method,
+          path: targetUrl,
+          headers: req.headers,
+        }
+      : {
+          host: parsed.hostname,
+          port: Number(parsed.port) || 80,
+          method: req.method,
+          path: parsed.pathname + parsed.search,
+          headers: req.headers,
+        }
+    const proxyReq = http.request(options, (proxyRes) => {
+      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers)
+      proxyRes.pipe(res)
+    })
+    proxyReq.on("error", () => {
+      if (!res.headersSent) res.writeHead(502)
+      res.end()
+    })
+    req.pipe(proxyReq)
+  })
+
+  server.on("connect", (req, clientSocket, head) => {
+    const [rawHost, rawPort] = (req.url || "").split(":")
+    const targetPort = Number(rawPort) || 443
+    const targetHost = rawHost || ""
+    const useUpstream = usqueActive && !!procs.usque && !procs.usque.killed
+
+    const connectDirect = () => {
+      const srv = nodeNet.connect(targetPort, targetHost, () => {
+        clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n")
+        if (head && head.length > 0) srv.write(head)
+        srv.pipe(clientSocket)
+        clientSocket.pipe(srv)
+      })
+      srv.on("error", () => clientSocket.destroy())
+      clientSocket.on("error", () => srv.destroy())
+    }
+
+    if (!useUpstream) {
+      connectDirect()
+      return
+    }
+
+    const up = nodeNet.connect(USQUE_PORT, "127.0.0.1", () => {
+      up.write(`CONNECT ${targetHost}:${targetPort} HTTP/1.1\r\nHost: ${targetHost}:${targetPort}\r\n\r\n`)
+    })
+    let headerBuf = Buffer.alloc(0)
+    let established = false
+    up.on("data", (chunk) => {
+      if (established) return
+      headerBuf = Buffer.concat([headerBuf, chunk])
+      const idx = headerBuf.indexOf("\r\n\r\n")
+      if (idx === -1) return
+      const statusLine = headerBuf.subarray(0, idx).toString("utf8").split("\r\n")[0] || ""
+      if (!statusLine.includes("200")) {
+        up.destroy()
+        connectDirect()
+        return
+      }
+      established = true
+      clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n")
+      const rest = headerBuf.subarray(idx + 4)
+      if (rest.length > 0) clientSocket.write(rest)
+      if (head && head.length > 0) up.write(head)
+      up.pipe(clientSocket)
+      clientSocket.pipe(up)
+    })
+    up.on("error", () => {
+      if (!established) connectDirect()
+      else clientSocket.destroy()
+    })
+    clientSocket.on("error", () => up.destroy())
+  })
+
+  server.on("error", () => {
+    // Port may already be bound by a previous instance
+  })
+  server.listen(RELAY_PORT, "127.0.0.1")
+  relayServer = server
+}
+
+async function rotateEmbeddedUsque(useHttp2 = false): Promise<{ ok: boolean; msg: string }> {
+  const bin = findUsqueBin()
+  if (!bin) return { ok: false, msg: "usque.exe não encontrado." }
+
+  usqueActive = false
+  if (procs.usque && !procs.usque.killed) {
+    try {
+      procs.usque.kill()
+    } catch {}
+    procs.usque = undefined
+  }
+  try {
+    spawnSync("taskkill", ["/F", "/IM", "usque.exe"], { windowsHide: true, timeout: 4000 })
+  } catch {}
+
+  const cfgPath = path.join(stateDir(), "usque-config.json")
+  try {
+    if (existsSync(cfgPath)) rmSync(cfgPath, { force: true })
+  } catch {}
+
+  const reg = await new Promise<{ ok: boolean; err: string }>((resolve) => {
+    execFile(bin, ["-c", cfgPath, "register", "--accept-tos"], { windowsHide: true, timeout: 20000 }, (err, stdout, stderr) => {
+      if (err || !existsSync(cfgPath)) {
+        resolve({ ok: false, err: (stderr || stdout || err?.message || "Falha no registro").trim() })
+      } else {
+        resolve({ ok: true, err: "" })
+      }
+    })
+  })
+  if (!reg.ok) return { ok: false, msg: `Registro WARP falhou: ${reg.err}`.slice(0, 140) }
+
+  const args = ["-c", cfgPath, "http-proxy", "-b", "127.0.0.1", "-p", String(USQUE_PORT), "--always-reconnect"]
+  if (useHttp2) args.push("--http2")
+  const child = spawn(bin, args, { windowsHide: true, stdio: "ignore" })
+  procs.usque = child
+  child.on("exit", () => {
+    if (procs.usque === child) {
+      procs.usque = undefined
+      usqueActive = false
+    }
+  })
+
+  const ready = await waitForPort(USQUE_PORT, 10000)
+  if (!ready && !useHttp2) {
+    return rotateEmbeddedUsque(true)
+  }
+  if (!ready) {
+    return { ok: false, msg: "Túnel WARP embarcado não respondeu na porta local." }
+  }
+  usqueActive = true
+  return { ok: true, msg: "IP WARP rotacionado (túnel embarcado ativo)" }
+}
 
 function findScriptsDir(): string {
   const candidates = [
@@ -59,6 +244,7 @@ function findPython(): string | undefined {
 }
 
 function isWarpInstalled(): boolean {
+  if (findUsqueBin()) return true
   const programFiles = process.env.ProgramFiles ?? "C:\\Program Files"
   return existsSync(path.join(programFiles, "Cloudflare", "Cloudflare WARP", "warp-cli.exe"))
 }
@@ -145,14 +331,15 @@ function writeEgressMode(mode: EgressMode) {
 }
 
 function getState(): WarpState {
+  const hasUsque = !!findUsqueBin()
   return {
-    warpKeeper: !!(procs.keeper && !procs.keeper.killed),
-    zenGuard: !!(procs.guard && !procs.guard.killed),
+    warpKeeper: hasUsque ? usqueActive : !!(procs.keeper && !procs.keeper.killed),
+    zenGuard: hasUsque ? !!relayServer : !!(procs.guard && !procs.guard.killed),
     autoResume: autoResumeEnabled,
     autoRepair: autoRepairEnabled,
     warpInstalled: isWarpInstalled(),
-    pythonFound: !!findPython(),
-    mode: readEgressMode(),
+    pythonFound: hasUsque || !!findPython(),
+    mode: hasUsque ? "warp" : readEgressMode(),
     lastMessage,
   }
 }
@@ -208,7 +395,9 @@ export function registerWarpHandlers() {
   autoRepairEnabled = true
   writeEgressMode(autoMode)
 
-  if (findPython()) {
+  startEmbeddedRelay()
+
+  if (!findUsqueBin() && findPython()) {
     writeFlagJson("auto_resume.json", autoResumeEnabled)
     writeFlagJson("auto_repair.json", autoRepairEnabled)
     if (prefs.warpKeeper) startScript("keeper", "warp_keeper.py")
@@ -228,6 +417,17 @@ export function registerWarpHandlers() {
   app.on("before-quit", () => {
     stopScript("keeper")
     stopScript("guard")
+    if (procs.usque && !procs.usque.killed) {
+      try {
+        procs.usque.kill()
+      } catch {}
+    }
+    if (relayServer) {
+      try {
+        relayServer.close()
+      } catch {}
+      relayServer = undefined
+    }
     if (repairTimer) clearInterval(repairTimer)
   })
 
@@ -347,6 +547,11 @@ export function registerWarpHandlers() {
     }
 
     if (action === "rotate" || action === "repair") {
+      if (findUsqueBin()) {
+        const res = await rotateEmbeddedUsque(action === "repair")
+        lastMessage = res.msg
+        return getState()
+      }
       if (action === "repair" && !isWarpInstalled()) {
         lastMessage = "Cloudflare WARP (warp-cli) não está instalado neste PC."
         return getState()

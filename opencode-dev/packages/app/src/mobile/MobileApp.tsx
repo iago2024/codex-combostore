@@ -32,6 +32,7 @@ type ComboAndroidApi = {
   httpAbort: (reqId: string) => void
   networkStatus?: () => string
   openVpnApp?: (kind: "tor" | "warp") => boolean
+  rotateWarpEmbedded?: () => string
 }
 
 type AttachedFile = {
@@ -115,6 +116,14 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Kimi K3.1 Pro",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "moonshotai/kimi-k3.1-pro",
+    apiKey: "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",
+    wireApi: "chat",
+  },
+  {
+    id: "glm-5.3",
+    label: "Nvidia / GLM 5.3 Flash",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    model: "z-ai/glm-5.3-flash",
     apiKey: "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",
     wireApi: "chat",
   },
@@ -232,6 +241,29 @@ export function MobileApp() {
   const [hasOrbot, setHasOrbot] = createSignal(false)
   const [hasWarp, setHasWarp] = createSignal(false)
   const [resetNote, setResetNote] = createSignal("")
+  const [rotatingEmbedded, setRotatingEmbedded] = createSignal(false)
+
+  const rotateEmbeddedNow = () => {
+    if (rotatingEmbedded()) return
+    setRotatingEmbedded(true)
+    setResetNote("Registrando nova identidade WARP embarcada (sem app externo)...")
+    window.setTimeout(() => {
+      try {
+        const raw = getBridge()?.rotateWarpEmbedded?.()
+        if (raw) {
+          const d = JSON.parse(raw) as { ok?: boolean; ip?: string; msg?: string }
+          if (d.ip) setNetIp(d.ip)
+          setResetNote(d.msg || (d.ok ? "IP rotacionado!" : "Falha na rotação."))
+        } else {
+          setResetNote("Bridge WARP embarcada indisponível.")
+        }
+      } catch {
+        setResetNote("Erro ao rotacionar WARP embarcado.")
+      } finally {
+        setRotatingEmbedded(false)
+      }
+    }, 30)
+  }
 
   const refreshNetworkStatus = () => {
     setNetIp("Consultando...")
@@ -818,6 +850,15 @@ export function MobileApp() {
               </button>
             </div>
             <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={rotatingEmbedded()}
+                onClick={rotateEmbeddedNow}
+                class="flex items-center justify-between rounded-xl border border-emerald-500/60 bg-emerald-500/15 px-3 py-2.5 text-left text-xs font-bold text-emerald-300 disabled:opacity-60"
+              >
+                <span>{rotatingEmbedded() ? "Rotacionando WARP embarcado..." : "Rotacionar IP (WARP Embarcado)"}</span>
+                <span class="text-[10px] text-emerald-400">Sem App</span>
+              </button>
               <button
                 type="button"
                 onClick={() => getBridge()?.openVpnApp?.("tor")}

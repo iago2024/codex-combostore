@@ -1,4 +1,4 @@
-﻿import { createSignal, For, Show } from "solid-js"
+import { createSignal, For, Show } from "solid-js"
 import csLogo from "@/assets/cs-logo.png"
 import { SpotifyPlayer } from "@/shell/spotify-player"
 import { SnowCanvas } from "@/new-session/snow"
@@ -32,6 +32,7 @@ type ComboAndroidApi = {
   httpAbort: (reqId: string) => void
   networkStatus?: () => string
   openVpnApp?: (kind: "tor" | "warp") => boolean
+  rotateWarpEmbedded?: () => string
 }
 
 type AttachedFile = {
@@ -85,7 +86,7 @@ const CFG_MODEL_KEY = "combostore.mobile.model"
 const CFG_WIRE_KEY = "combostore.mobile.wireApi"
 const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 
-const XINGCHI_KEY = ""
+const XINGCHI_KEY = "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391"
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
 if (typeof window !== "undefined") {
@@ -103,38 +104,11 @@ const PRESETS: ModelPreset[] = [
     extraHeaders: XINGCHI_HDR,
   },
   {
-    id: "deepseek-v4.1-flash-free",
-    label: "Zen / DeepSeek V4.1 Flash (Free)",
-    baseUrl: "https://opencode.ai/zen/v1",
-    model: "deepseek-v4.1-flash-free",
-    apiKey: "public",
-    wireApi: "chat",
-    extraHeaders: XINGCHI_HDR,
-  },
-  {
-    id: "deepseek-v4-flash-free",
-    label: "Zen / DeepSeek V4 Flash (Free)",
-    baseUrl: "https://opencode.ai/zen/v1",
-    model: "deepseek-v4-flash-free",
-    apiKey: "public",
-    wireApi: "chat",
-    extraHeaders: XINGCHI_HDR,
-  },
-  {
-    id: "hy4-flash-free",
-    label: "Zen / HY4 Flash (Free)",
-    baseUrl: "https://opencode.ai/zen/v1",
-    model: "hy4-flash-free",
-    apiKey: "public",
-    wireApi: "chat",
-    extraHeaders: XINGCHI_HDR,
-  },
-  {
     id: "step5",
     label: "Nvidia / Step 5 Preview",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "stepfun-ai/step-5-preview",
-    apiKey: "",
+    apiKey: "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",
     wireApi: "chat",
   },
   {
@@ -142,36 +116,17 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Kimi K3.1 Pro",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "moonshotai/kimi-k3.1-pro",
-    apiKey: "",
+    apiKey: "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",
     wireApi: "chat",
   },
-  ...[
-    ["gpt-6", "OpenAI / GPT-6 (Astra)"],
-    ["gpt-6-astra", "OpenAI / GPT-6 Astra"],
-    ["gpt-6.2-sol", "OpenAI / GPT-6.2 Sol"],
-    ["gpt-6.2-astra", "OpenAI / GPT-6.2 Astra"],
-    ["gpt-6.1-terra", "OpenAI / GPT-6.1 Terra"],
-    ["gpt-6-sol", "OpenAI / GPT-6 Sol"],
-    ["gpt-6-luna", "OpenAI / GPT-6 Luna"],
-    ["gpt-5.6", "OpenAI / GPT-5.6 (Sol)"],
-    ["gpt-5.6-sol", "OpenAI / GPT-5.6 Sol"],
-    ["gpt-5.6-terra", "OpenAI / GPT-5.6 Terra"],
-    ["gpt-5.6-luna", "OpenAI / GPT-5.6 Luna"],
-    ["gpt-5.5", "OpenAI / GPT-5.5"],
-    ["gpt-5.4", "OpenAI / GPT-5.4"],
-    ["gpt-5.4-mini", "OpenAI / GPT-5.4 Mini"],
-    ["gpt-5.3-codex-spark", "OpenAI / GPT-5.3 Codex Spark"],
-    ["gpt-5.2", "OpenAI / GPT-5.2"],
-    ["codex-mini-latest", "OpenAI / Codex Mini"],
-  ].map(([m, label]) => ({
-    id: m!,
-    label: label!,
-    baseUrl: XINGCHI_URL,
-    model: m!,
-    apiKey: XINGCHI_KEY,
-    wireApi: "responses" as const,
-    extraHeaders: XINGCHI_HDR,
-  })),
+  {
+    id: "glm-5.3",
+    label: "Nvidia / GLM 5.3 Flash",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    model: "z-ai/glm-5.3-flash",
+    apiKey: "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",
+    wireApi: "chat",
+  },
 ]
 
 const CHAT_TOOLS = [
@@ -286,6 +241,29 @@ export function MobileApp() {
   const [hasOrbot, setHasOrbot] = createSignal(false)
   const [hasWarp, setHasWarp] = createSignal(false)
   const [resetNote, setResetNote] = createSignal("")
+  const [rotatingEmbedded, setRotatingEmbedded] = createSignal(false)
+
+  const rotateEmbeddedNow = () => {
+    if (rotatingEmbedded()) return
+    setRotatingEmbedded(true)
+    setResetNote("Registrando nova identidade WARP embarcada (sem app externo)...")
+    window.setTimeout(() => {
+      try {
+        const raw = getBridge()?.rotateWarpEmbedded?.()
+        if (raw) {
+          const d = JSON.parse(raw) as { ok?: boolean; ip?: string; msg?: string }
+          if (d.ip) setNetIp(d.ip)
+          setResetNote(d.msg || (d.ok ? "IP rotacionado!" : "Falha na rotação."))
+        } else {
+          setResetNote("Bridge WARP embarcada indisponível.")
+        }
+      } catch {
+        setResetNote("Erro ao rotacionar WARP embarcado.")
+      } finally {
+        setRotatingEmbedded(false)
+      }
+    }, 30)
+  }
 
   const refreshNetworkStatus = () => {
     setNetIp("Consultando...")
@@ -872,6 +850,15 @@ export function MobileApp() {
               </button>
             </div>
             <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={rotatingEmbedded()}
+                onClick={rotateEmbeddedNow}
+                class="flex items-center justify-between rounded-xl border border-emerald-500/60 bg-emerald-500/15 px-3 py-2.5 text-left text-xs font-bold text-emerald-300 disabled:opacity-60"
+              >
+                <span>{rotatingEmbedded() ? "Rotacionando WARP embarcado..." : "Rotacionar IP (WARP Embarcado)"}</span>
+                <span class="text-[10px] text-emerald-400">Sem App</span>
+              </button>
               <button
                 type="button"
                 onClick={() => getBridge()?.openVpnApp?.("tor")}

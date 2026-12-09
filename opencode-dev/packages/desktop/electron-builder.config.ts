@@ -85,6 +85,7 @@ const getBase = (appId: string): Configuration => {
       "resources/**/*",
       "!resources/opencode-cli*",
       "!resources/yt-dlp.exe",
+      "!resources/usque.exe",
       `!**/node_modules/@yuuang/ffi-rs-!(${binding}){,/**/*}`,
       // Keep only the target platform's node-pty prebuild when cross-packaging with --cpu=*.
       ...CLI_BINARIES.filter((item) => item.os !== target.os || item.cpu !== target.cpu).map(
@@ -110,7 +111,7 @@ const getBase = (appId: string): Configuration => {
       {
         from: "resources/",
         to: "",
-        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version", "yt-dlp.exe"],
+        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version", "yt-dlp.exe", "usque.exe"],
       },
       {
         from: "resources/warp-tools",
