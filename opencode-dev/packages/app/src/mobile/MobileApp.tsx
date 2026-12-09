@@ -88,8 +88,6 @@ const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 const XINGCHI_KEY = "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391"
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
-const KAFOX_KEY = "kafox_live_KU-0yV4JWClHT36IeVj6s0ZvVt_N4UMA"
-const KAFOX_URL = "https://api.kafox.dev/v1"
 if (typeof window !== "undefined") {
   ;(window as unknown as { __comboMobileGptKey?: string }).__comboMobileGptKey = XINGCHI_KEY
 }
@@ -102,49 +100,6 @@ const PRESETS: ModelPreset[] = [
     model: "gpt-6.1-sol",
     apiKey: XINGCHI_KEY,
     wireApi: "responses",
-    extraHeaders: XINGCHI_HDR,
-  },
-  {
-    id: "ergo-1-0 (free)",
-    label: "Kafox / Ergo 1.0 (Free)",
-    baseUrl: KAFOX_URL,
-    model: "ergo-1-0 (free)",
-    apiKey: KAFOX_KEY,
-    wireApi: "chat",
-  },
-  {
-    id: "glm-4.5-flash (free)",
-    label: "Kafox / GLM-4.5 Flash (Free)",
-    baseUrl: KAFOX_URL,
-    model: "glm-4.5-flash (free)",
-    apiKey: KAFOX_KEY,
-    wireApi: "chat",
-  },
-  {
-    id: "deepseek-v4.1-flash-free",
-    label: "Zen / DeepSeek V4.1 Flash (Free)",
-    baseUrl: "https://opencode.ai/zen/v1",
-    model: "deepseek-v4.1-flash-free",
-    apiKey: "public",
-    wireApi: "chat",
-    extraHeaders: XINGCHI_HDR,
-  },
-  {
-    id: "deepseek-v4-flash-free",
-    label: "Zen / DeepSeek V4 Flash (Free)",
-    baseUrl: "https://opencode.ai/zen/v1",
-    model: "deepseek-v4-flash-free",
-    apiKey: "public",
-    wireApi: "chat",
-    extraHeaders: XINGCHI_HDR,
-  },
-  {
-    id: "hy4-flash-free",
-    label: "Zen / HY4 Flash (Free)",
-    baseUrl: "https://opencode.ai/zen/v1",
-    model: "hy4-flash-free",
-    apiKey: "public",
-    wireApi: "chat",
     extraHeaders: XINGCHI_HDR,
   },
   {

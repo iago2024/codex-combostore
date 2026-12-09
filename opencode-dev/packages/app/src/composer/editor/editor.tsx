@@ -52,6 +52,8 @@ const handledLimitMsgIds = new Set<string>()
 function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
   const [rotating, setRotating] = createSignal(false)
   const [installingWarp, setInstallingWarp] = createSignal(false)
+  const [repairingWarp, setRepairingWarp] = createSignal(false)
+  const [repairLabel, setRepairLabel] = createSignal("Reparar WARP")
   const [label, setLabel] = createSignal("Reset Diário")
   const [state, setState] = createSignal<WarpState>({
     warpKeeper: true,
@@ -173,6 +175,22 @@ function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
     }
   }
 
+  const repairWarpNow = async () => {
+    if (repairingWarp()) return
+    setRepairingWarp(true)
+    setRepairLabel("Reparando...")
+    try {
+      const next = await callWarp({ action: "repair" })
+      const ok = !!next && !/erro|falh|not found|não encontrado/i.test(next.lastMessage || "")
+      setRepairLabel(ok ? "WARP OK" : "Reparar WARP")
+      setTimeout(() => setRepairLabel("Reparar WARP"), 3000)
+    } catch {
+      setRepairLabel("Reparar WARP")
+    } finally {
+      setRepairingWarp(false)
+    }
+  }
+
   return (
     <div class="flex items-center gap-1.5">
       <Show when={!state().warpInstalled}>
@@ -185,6 +203,22 @@ function ResetDiarioControl(props: { controller?: ComposerEditorModel }) {
         >
           <span class={`inline-block h-2 w-2 rounded-full ${installingWarp() ? "animate-pulse bg-amber-400" : "bg-amber-400"}`} />
           <span>{installingWarp() ? "Instalando WARP..." : "Instalar WARP"}</span>
+        </button>
+      </Show>
+      <Show when={state().warpInstalled}>
+        <button
+          type="button"
+          onClick={() => void repairWarpNow()}
+          disabled={repairingWarp() || rotating()}
+          title={state().lastMessage || "Reinicia o serviço Cloudflare WARP, renova registro e reconecta"}
+          class="flex h-7 items-center gap-1.5 rounded-full border border-v2-border-border-base bg-v2-background-bg-layer-01 px-2.5 text-[11px] font-medium text-v2-text-text-base transition hover:border-v2-border-border-strong disabled:opacity-60"
+        >
+          <span
+            class={`inline-block h-2 w-2 rounded-full transition ${
+              repairingWarp() ? "animate-pulse bg-amber-400" : "bg-v2-text-text-muted"
+            }`}
+          />
+          <span>{repairLabel()}</span>
         </button>
       </Show>
       <button
