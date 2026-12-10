@@ -1151,13 +1151,63 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                        emit(100, "Abrindo instalador do Android...")
+                        // Save a copy in public Downloads so it survives uninstalling the old app
+                        var savedName = "ComboStore-Codex-Atualizacao.apk"
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                val cv = android.content.ContentValues().apply {
+                                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, savedName)
+                                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                                    put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                                }
+                                val resolver = contentResolver
+                                val dlUri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
+                                if (dlUri != null) {
+                                    resolver.openOutputStream(dlUri)?.use { out ->
+                                        apkFile.inputStream().use { inp -> inp.copyTo(out) }
+                                    }
+                                    cv.clear()
+                                    cv.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                                    resolver.update(dlUri, cv, null, null)
+                                }
+                            } else {
+                                val dlDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                                if (dlDir != null) {
+                                    dlDir.mkdirs()
+                                    apkFile.copyTo(File(dlDir, savedName), overwrite = true)
+                                }
+                            }
+                        } catch (_: Exception) {}
+
+                        emit(100, "Baixado! Salvo em Downloads/$savedName")
                         val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", apkFile)
-                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(uri, "application/vnd.android.package-archive")
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        runOnUiThread { startActivity(intent) }
+                        runOnUiThread {
+                            try {
+                                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Atualização baixada!")
+                                    .setMessage("A nova versão foi salva em Downloads/$savedName.\n\nRecomendado: desinstale a versão antiga primeiro e depois instale o arquivo em Downloads.\n\nSe preferir, tente instalar por cima direto.")
+                                    .setPositiveButton("Desinstalar Antiga") { _, _ ->
+                                        try {
+                                            val del = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
+                                            del.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            startActivity(del)
+                                        } catch (_: Exception) {
+                                            startActivity(installIntent)
+                                        }
+                                    }
+                                    .setNeutralButton("Instalar por Cima") { _, _ ->
+                                        startActivity(installIntent)
+                                    }
+                                    .setNegativeButton("Cancelar", null)
+                                    .show()
+                            } catch (_: Exception) {
+                                startActivity(installIntent)
+                            }
+                        }
                     }
                 } catch (e: Exception) {
                     emit(0, "", e.message ?: "Falha ao baixar APK")
