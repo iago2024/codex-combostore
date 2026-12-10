@@ -1,6 +1,6 @@
 {
-  "version": "2.5.5",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.5/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.5/ComboStore-Codex.apk",
-  "notes": "v2.5.5: Ãcone adaptativo perfeitamente centralizado nos 2 APKs (sem corte na coroa e sem borda branca) + auto-update automÃ¡tico."
+  "version": "2.5.6",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.6/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.6/ComboStore-Codex.apk",
+  "notes": "v2.5.6: GLM 5.3 Flash (z-ai/glm-5.3-flash) migrado para a API da NVIDIA nos 4 apps."
 }

@@ -57,7 +57,7 @@ export const ALLOWED_OPENCODE_MODELS = new Set([
 
 export const ALLOWED_KAFOX_MODELS = new Set(["ergo-1-0 (free)", "glm-4.5-flash (free)"])
 
-export const ALLOWED_NVIDIA_MODELS = new Set(["moonshotai/kimi-k3.1-pro", "poolside/laguna-xs-2.1"])
+export const ALLOWED_NVIDIA_MODELS = new Set(["moonshotai/kimi-k3.1-pro", "poolside/laguna-xs-2.1", "z-ai/glm-5.3-flash"])
 
 export const ALLOWED_POLLINATIONS_MODELS = new Set(["z-ai/glm-5.3", "z-ai/glm-5.3-flash"])
 
