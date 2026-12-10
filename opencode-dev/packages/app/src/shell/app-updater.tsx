@@ -1,6 +1,6 @@
 import { createSignal, onMount, Show } from "solid-js"
 
-export const COMBOSTORE_VERSION = "2.6.4"
+export const COMBOSTORE_VERSION = "2.6.5"
 const VERSION_MANIFEST_URL =
   "https://raw.githubusercontent.com/iago2024/codex-combostore/main/release/version.json"
 

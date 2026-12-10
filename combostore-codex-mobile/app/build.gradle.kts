@@ -10,8 +10,8 @@ android {
     defaultConfig {
         minSdk = 24
         targetSdk = 35
-        versionCode = 263
-        versionName = "2.6.3"
+        versionCode = 265
+        versionName = "2.6.5"
     }
 
     flavorDimensions += "tier"

@@ -1,6 +1,6 @@
 {
-  "version": "2.6.4",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.4/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.3/ComboStore-Codex.apk",
-  "notes": "Auto-update corrigido: download rapido via curl.exe nativo com progresso ao vivo (% e MB) e tratamento de erro sem travar."
+  "version": "2.6.5",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.5/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.5/ComboStore-Codex.apk",
+  "notes": "Barra do chat alargada e organizada (seletor de modelo sempre visivel sem cortar), auto-update rapido via curl.exe com progresso ao vivo e limpeza dos modelos Claude exclusivos do Dev."
 }
