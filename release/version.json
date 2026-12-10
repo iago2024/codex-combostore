@@ -1,8 +1,8 @@
 {
-  "version": "2.7.7",
+  "version": "2.7.8",
   "exeUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
   "windows_exe": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
   "android_apk": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
-  "notes": "v2.7.7: Todos os modelos declarados explicitamente nos 2 EXEs e 2 APKs (GPT-6.1 Sol, Kimi K3.1 Pro, Laguna XS 2.1, Step 5 Preview, DeepSeek V4.1 Flash, HY4 Flash, MiMo V2.6 Flash e Muse Ember 1.1)."
+  "notes": "v2.7.8: Removido filtro que ocultava silenciosamente o erro 429 (limite de IP) dos modelos OpenCode nos APKs, exibindo aviso claro em PT-BR."
 }
