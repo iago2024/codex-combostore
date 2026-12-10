@@ -120,14 +120,6 @@ const PRESETS: ModelPreset[] = [
     wireApi: "chat",
   },
   {
-    id: "glm-5.3",
-    label: "Nvidia / GLM 5.3 Flash",
-    baseUrl: "https://integrate.api.nvidia.com/v1",
-    model: "z-ai/glm-5.3-flash",
-    apiKey: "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",
-    wireApi: "chat",
-  },
-  {
     id: "laguna-xs-2.1",
     label: "Nvidia / Laguna XS 2.1",
     baseUrl: "https://integrate.api.nvidia.com/v1",
@@ -1074,7 +1066,7 @@ export function MobileApp() {
           <div class="z-30 max-h-80 overflow-y-auto border-b border-v2-border-border-base bg-v2-background-bg-layer-01 p-3">
             <div class="mb-2 text-[11px] font-semibold text-v2-text-text-accent">Configurar Modelo / API Key</div>
             <div class="mb-2 flex flex-wrap gap-1.5">
-              <For each={PRESETS.slice(0, 6)}>
+              <For each={PRESETS}>
                 {(p) => (
                   <button
                     type="button"

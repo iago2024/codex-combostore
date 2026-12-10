@@ -117,16 +117,6 @@ const CODEX_GPT_CONFIG = {
             reasoning_effort: "low",
           },
         },
-        "z-ai/glm-5.3-flash": {
-          id: "z-ai/glm-5.3-flash",
-          name: "GLM 5.3 Flash",
-          reasoning: true,
-          tool_call: true,
-          limit: {
-            context: 131072,
-            output: 32768,
-          },
-        },
         "poolside/laguna-xs-2.1": {
           id: "poolside/laguna-xs-2.1",
           name: "Laguna XS 2.1",
