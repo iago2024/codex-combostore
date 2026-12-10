@@ -1,6 +1,6 @@
 {
-  "version": "2.6.3",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.3/ComboStore.Codex.exe",
+  "version": "2.6.4",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.4/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.3/ComboStore-Codex.apk",
-  "notes": "Novos modelos Claude via Zikey (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5) adicionados no ComboStore Codex Publico (EXE e APK)."
+  "notes": "Auto-update corrigido: download rapido via curl.exe nativo com progresso ao vivo (% e MB) e tratamento de erro sem travar."
 }
