@@ -1,6 +1,6 @@
 {
-  "version": "2.6.1",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.1/ComboStore.Codex.exe",
+  "version": "2.6.2",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.2/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.8/ComboStore-Codex.apk",
-  "notes": "Interface restaurada ao layout limpo anterior (removido modal de configuracoes WARP)."
+  "notes": "Novos botoes Reset Keys (Cloudflare WARP) e Instalar WARP (desabilitado automaticamente quando ja instalado) + caixa de digitacao alargada para caber todos os controles."
 }
