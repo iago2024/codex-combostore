@@ -1,6 +1,6 @@
 {
-  "version": "2.5.1",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.1/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.1/ComboStore-Codex.apk",
-  "notes": "v2.5.1: Navegador Brave corrigido no APK (sem ERR_BLOCKED_BY_RESPONSE) + botão 'Treinar IA (Aprender Comigo)' na barra esquerda nos 4 apps."
+  "version": "2.5.2",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.2/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.2/ComboStore-Codex.apk",
+  "notes": "v2.5.2: Botão 'Treinar IA (Aprender Comigo)' visível na barra esquerda nos 4 apps + APK Público separado (somente chave GPT pública, sem Dev/Claude)."
 }
