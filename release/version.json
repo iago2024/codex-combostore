@@ -1,6 +1,6 @@
 {
-  "version": "2.5.3",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.3/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.3/ComboStore-Codex.apk",
-  "notes": "v2.5.3: Auto-updater blindado (checagem instantânea sem cache via GitHub API + OkHttp nativo + retry automático), modal Treinar IA corrigido e APK público limpo."
+  "version": "2.5.4",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.4/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.4/ComboStore-Codex.apk",
+  "notes": "v2.5.4: Auto-compactação automática de conversa nos 4 apps para economizar 60-80% de tokens em chats longos."
 }
