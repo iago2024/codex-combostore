@@ -675,19 +675,21 @@ export function MobileApp() {
   const ComposerBox = () => (
     <div class="relative w-full">
       <Show when={showModelMenu()}>
-        <div class="absolute bottom-full left-0 z-50 mb-2 max-h-72 w-64 overflow-y-auto rounded-xl border border-[#4d0d18] bg-[#0a0204] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.9)]">
+        <div class="absolute bottom-full left-0 z-50 mb-2 max-h-72 w-64 overflow-y-auto rounded-xl border border-v2-border-border-strong bg-v2-background-bg-base p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.9)]">
           <For each={PRESETS}>
             {(p) => (
               <button
                 type="button"
                 onClick={() => applyPreset(p)}
                 class={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[11px] ${
-                  model() === p.model ? "bg-[#2a070d] text-white" : "text-[#ebd8da]"
+                  model() === p.model
+                    ? "bg-v2-background-bg-layer-02 text-v2-text-text-strong"
+                    : "text-v2-text-text-base"
                 }`}
               >
                 <span>{p.label}</span>
                 <Show when={model() === p.model}>
-                  <span class="text-[#e34b5c]">●</span>
+                  <span class="text-v2-text-text-accent">●</span>
                 </Show>
               </button>
             )}
@@ -698,7 +700,7 @@ export function MobileApp() {
               setShowModelMenu(false)
               setShowConfig(true)
             }}
-            class="mt-1 w-full rounded-lg border border-[#3b0b12] bg-[#120306] px-2.5 py-1.5 text-center text-[10px] text-[#c95b67]"
+            class="mt-1 w-full rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-01 px-2.5 py-1.5 text-center text-[10px] text-v2-text-text-accent"
           >
             Configurar outro modelo / key...
           </button>

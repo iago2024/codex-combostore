@@ -1,6 +1,6 @@
 {
-  "version": "2.4.8",
+  "version": "2.4.9",
   "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.8/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.8/ComboStore-Codex.apk",
-  "notes": "Adicionado botão '+ Usar Meu Jailbreak' no modal de Jailbreaks para colar e salvar seu próprio prompt + modelos GLM 5.3 / Laguna XS 2.1."
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.9/ComboStore-Codex.apk",
+  "notes": "Seletor de modelos do APK agora segue 100% a cor do tema ativo (sem vermelho fixo) + botão '+ Usar Meu Jailbreak'."
 }
