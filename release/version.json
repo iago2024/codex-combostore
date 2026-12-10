@@ -1,0 +1,8 @@
+{
+  "version": "2.7.1",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
+  "windows_exe": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
+  "android_apk": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
+  "notes": "v2.7.1: Removidos Muse Ember, Nemotron, GLM 5.3 Flash e infinitemodel; mantidos GPT-6.1 Sol, Kimi K3.1 Pro, Laguna XS 2.1, DeepSeek, HY4, Step 5 + Khaos/Cassandra portateis."
+}
