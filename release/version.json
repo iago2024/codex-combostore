@@ -1,8 +1,8 @@
 {
-  "version": "2.7.3",
+  "version": "2.7.4",
   "exeUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
   "windows_exe": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
   "android_apk": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
-  "notes": "v2.7.3: Modelos OpenCode Free (DeepSeek V4.1 Flash e HY4 Flash) adicionados nos 2 APKs + Meta Muse Ember 1.1 com chave protegida."
+  "notes": "v2.7.4: Modelo OpenCode MiMo V2.6 Flash (Free) adicionado nos 2 EXEs e 2 APKs + correcao dos headers/payload do OpenCode nos APKs (DeepSeek V4.1 Flash, HY4 Flash e MiMo)."
 }
