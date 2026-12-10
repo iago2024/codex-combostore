@@ -49,6 +49,35 @@ export function JailbreaksModal(props: { open: boolean; onClose: () => void }) {
   const [error, setError] = createSignal("")
   const [search, setSearch] = createSignal("")
   const [sort, setSort] = createSignal<SortMode>("recent")
+  const [showCustom, setShowCustom] = createSignal(false)
+  const [customTitle, setCustomTitle] = createSignal(
+    (typeof localStorage !== "undefined" && localStorage.getItem("combostore.custom_jb_title")) || "Meu Jailbreak",
+  )
+  const [customBody, setCustomBody] = createSignal(
+    (typeof localStorage !== "undefined" && localStorage.getItem("combostore.custom_jb_body")) || "",
+  )
+
+  const saveCustomJailbreak = () => {
+    const body = customBody().trim()
+    if (!body) {
+      setError("Cole o texto do seu jailbreak antes de salvar.")
+      return
+    }
+    const title = customTitle().trim() || "Meu Jailbreak"
+    try {
+      localStorage.setItem("combostore.custom_jb_title", title)
+      localStorage.setItem("combostore.custom_jb_body", body)
+    } catch {}
+    setActiveJailbreak({
+      id: "custom-user-jailbreak",
+      slug: "custom-user-jailbreak",
+      title,
+      body,
+      models: ["Custom"],
+    })
+    setShowCustom(false)
+    props.onClose()
+  }
 
   const loadSort = async (mode: SortMode, force = false) => {
     const cached = sortCache.get(mode)
@@ -235,6 +264,16 @@ export function JailbreaksModal(props: { open: boolean; onClose: () => void }) {
                 </Show>
                 <button
                   type="button"
+                  onClick={() => {
+                    setError("")
+                    setShowCustom((v) => !v)
+                  }}
+                  class="rounded-full border border-v2-border-border-strong bg-v2-background-bg-layer-02 px-2.5 py-0.5 text-[11px] font-semibold text-v2-text-text-accent transition hover:bg-v2-background-bg-layer-03"
+                >
+                  {showCustom() ? "Fechar Editor" : "+ Usar Meu Jailbreak"}
+                </button>
+                <button
+                  type="button"
                   onClick={() => void loadSort(sort(), true)}
                   disabled={loading()}
                   class="rounded-full border border-v2-border-border-base bg-v2-background-bg-layer-01 px-2.5 py-0.5 text-[11px] text-v2-text-text-muted transition hover:border-v2-border-border-strong hover:text-v2-text-text-base disabled:opacity-50"
@@ -243,6 +282,49 @@ export function JailbreaksModal(props: { open: boolean; onClose: () => void }) {
                 </button>
               </div>
             </div>
+
+            <Show when={showCustom()}>
+              <div class="mt-1 flex flex-col gap-2 rounded-[12px] border border-v2-border-border-strong bg-v2-background-bg-layer-01 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[12px] font-semibold text-v2-text-text-strong">
+                    Seu Jailbreak Personalizado
+                  </span>
+                  <span class="text-[10.5px] text-v2-text-text-muted">
+                    Fica salvo e substitui o Combo 2X
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={customTitle()}
+                  onInput={(e) => setCustomTitle(e.currentTarget.value)}
+                  placeholder="Nome do seu jailbreak (ex: Meu Prompt)..."
+                  class="h-8 w-full rounded-lg border border-v2-border-border-base bg-v2-background-bg-deep px-3 text-[12px] text-v2-text-text-base outline-none focus:border-v2-border-border-strong"
+                />
+                <textarea
+                  value={customBody()}
+                  onInput={(e) => setCustomBody(e.currentTarget.value)}
+                  placeholder="Cole aqui o seu prompt / jailbreak..."
+                  rows={6}
+                  class="w-full resize-y rounded-lg border border-v2-border-border-base bg-v2-background-bg-deep p-2.5 font-mono text-[11.5px] text-v2-text-text-base outline-none focus:border-v2-border-border-strong"
+                />
+                <div class="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCustom(false)}
+                    class="rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-02 px-3 py-1 text-[11.5px] text-v2-text-text-muted hover:text-v2-text-text-base"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveCustomJailbreak}
+                    class="rounded-lg border border-v2-border-border-strong bg-v2-background-bg-layer-03 px-3.5 py-1 text-[11.5px] font-semibold text-v2-text-text-accent hover:brightness-110"
+                  >
+                    Salvar e Ativar
+                  </button>
+                </div>
+              </div>
+            </Show>
           </div>
 
           <div class="flex-1 overflow-y-auto p-4">

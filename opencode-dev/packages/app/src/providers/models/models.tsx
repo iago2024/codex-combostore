@@ -57,13 +57,18 @@ export const ALLOWED_OPENCODE_MODELS = new Set([
 
 export const ALLOWED_KAFOX_MODELS = new Set(["ergo-1-0 (free)", "glm-4.5-flash (free)"])
 
+export const ALLOWED_NVIDIA_MODELS = new Set(["moonshotai/kimi-k3.1-pro", "poolside/laguna-xs-2.1"])
+
+export const ALLOWED_POLLINATIONS_MODELS = new Set(["z-ai/glm-5.3", "z-ai/glm-5.3-flash"])
+
 export const ALLOWED_CLAUDE_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1"])
 
 export function isAllowedCodexModel(providerID: string, modelID: string) {
   if (providerID === "openai") return ALLOWED_CODEX_MODELS.has(modelID)
   if (providerID === "opencode") return ALLOWED_OPENCODE_MODELS.has(modelID)
   if (providerID === "kafox") return ALLOWED_KAFOX_MODELS.has(modelID)
-  if (providerID === "nvidia-kimi") return modelID === "moonshotai/kimi-k3.1-pro"
+  if (providerID === "nvidia-kimi") return ALLOWED_NVIDIA_MODELS.has(modelID)
+  if (providerID === "pollinations") return ALLOWED_POLLINATIONS_MODELS.has(modelID)
   if (providerID === "infinitemodel") return ALLOWED_CLAUDE_MODELS.has(modelID)
   return false
 }
@@ -83,6 +88,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
           p.id === "opencode" ||
           p.id === "kafox" ||
           p.id === "nvidia-kimi" ||
+          p.id === "pollinations" ||
           p.id === "infinitemodel",
       )
       .flatMap((p) =>
