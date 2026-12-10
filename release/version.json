@@ -1,6 +1,6 @@
 {
-  "version": "2.5.0",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.0/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.0/ComboStore-Codex.apk",
-  "notes": "v2.5.0: Botão de microfone (ditado por voz) nos 4 apps + correção definitiva do auto-updater nos .exe (encerra processo antigo, limpa stamp e atualiza o executável)."
+  "version": "2.5.1",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.1/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.1/ComboStore-Codex.apk",
+  "notes": "v2.5.1: Navegador Brave corrigido no APK (sem ERR_BLOCKED_BY_RESPONSE) + botão 'Treinar IA (Aprender Comigo)' na barra esquerda nos 4 apps."
 }

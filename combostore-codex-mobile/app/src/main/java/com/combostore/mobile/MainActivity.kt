@@ -1276,10 +1276,49 @@ class MainActivity : AppCompatActivity() {
                         return assetLoader.shouldInterceptRequest(Uri.parse("https://appassets.androidplatform.net/index.html"))
                     }
                 }
+                // Strip X-Frame-Options / CSP frame-ancestors for in-app Brave Browser iframe
+                val dest = request.requestHeaders["Sec-Fetch-Dest"] ?: ""
+                val accept = request.requestHeaders["Accept"] ?: ""
+                if (!request.isForMainFrame &&
+                    (url.scheme == "http" || url.scheme == "https") &&
+                    url.host != "appassets.androidplatform.net" &&
+                    request.method.equals("GET", ignoreCase = true) &&
+                    (dest == "iframe" || accept.contains("text/html"))
+                ) {
+                    try {
+                        val reqBuilder = Request.Builder()
+                            .url(url.toString())
+                            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36")
+                            .header("Accept", accept.ifEmpty { "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" })
+                            .header("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8")
+                        val resp = httpClient.newCall(reqBuilder.build()).execute()
+                        val ct = resp.header("Content-Type") ?: "text/html; charset=utf-8"
+                        val mime = ct.substringBefore(";").trim().ifEmpty { "text/html" }
+                        val charset = Regex("charset=([^;\\s]+)", RegexOption.IGNORE_CASE).find(ct)?.groupValues?.get(1) ?: "utf-8"
+                        val cleanHeaders = mutableMapOf<String, String>()
+                        for (i in 0 until resp.headers.size) {
+                            val k = resp.headers.name(i)
+                            val kl = k.lowercase()
+                            if (kl == "x-frame-options" || kl == "content-security-policy" || kl == "content-security-policy-report-only" || kl == "cross-origin-embedder-policy" || kl == "cross-origin-opener-policy") {
+                                continue
+                            }
+                            cleanHeaders[k] = resp.headers.value(i)
+                        }
+                        val bytes = resp.body?.bytes() ?: ByteArray(0)
+                        val reason = resp.message.ifEmpty { "OK" }
+                        val code = if (resp.code in 200..599) resp.code else 200
+                        resp.close()
+                        return WebResourceResponse(mime, charset, code, reason, cleanHeaders, bytes.inputStream())
+                    } catch (_: Exception) {
+                    }
+                }
                 return null
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) {
+                    return false
+                }
                 val uri = request.url
                 val host = uri.host ?: ""
                 if (host == "appassets.androidplatform.net" || host == "open.spotify.com" || host == "accounts.spotify.com") {
