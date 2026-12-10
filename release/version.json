@@ -1,6 +1,6 @@
 {
-  "version": "2.5.4",
+  "version": "2.5.5",
   "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.4/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.4/ComboStore-Codex.apk",
-  "notes": "v2.5.4: Auto-compactação automática de conversa nos 4 apps para economizar 60-80% de tokens em chats longos."
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.5/ComboStore-Codex.apk",
+  "notes": "v2.5.5: Ícone adaptativo perfeitamente centralizado nos 2 APKs (sem corte na coroa e sem borda branca) + auto-update automático."
 }
