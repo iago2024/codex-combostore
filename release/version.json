@@ -1,6 +1,6 @@
 {
-  "version": "2.6.0",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.0/ComboStore.Codex.exe",
+  "version": "2.6.1",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.1/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.8/ComboStore-Codex.apk",
-  "notes": "Novo painel de Configuracoes de Rede e Limite: Escopo WARP (Isolado/Sistema), Troca automatica de IP, Auto-resume, Chat handoff, Iniciar com Windows, Fechar aviso Free limit e Fallback Tor."
+  "notes": "Interface restaurada ao layout limpo anterior (removido modal de configuracoes WARP)."
 }
