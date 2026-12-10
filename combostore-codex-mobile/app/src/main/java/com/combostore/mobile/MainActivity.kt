@@ -30,6 +30,7 @@ import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,6 +44,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.Socket
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -60,8 +64,25 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var musicMuted = false
     @Volatile private var shizukuBinderAlive = false
     @Volatile private var shizukuGranted = false
+    @Volatile private var usqueProcess: java.lang.Process? = null
+    @Volatile private var usqueActive = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var nativePickMode = false
+
+    private val voiceLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            val matches = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+            val text = matches?.firstOrNull()?.trim() ?: ""
+            if (text.isNotEmpty()) {
+                val jsText = JSONObject.quote(text)
+                runOnUiThread {
+                    webView.evaluateJavascript("window.__comboVoiceResult && window.__comboVoiceResult($jsText);", null)
+                }
+            }
+        }
+    }
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -221,6 +242,35 @@ class MainActivity : AppCompatActivity() {
         .writeTimeout(25, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
+
+    private val usqueHttpClient by lazy {
+        httpClient.newBuilder()
+            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", 18089)))
+            .build()
+    }
+
+    private fun clientForUrl(urlStr: String): OkHttpClient {
+        return if (usqueActive && (urlStr.contains("opencode.ai", true) || urlStr.contains("ipify.org", true))) {
+            usqueHttpClient
+        } else {
+            httpClient
+        }
+    }
+
+    private fun waitForLocalPort(port: Int, timeoutMs: Long): Boolean {
+        val start = System.currentTimeMillis()
+        while (System.currentTimeMillis() - start < timeoutMs) {
+            try {
+                Socket().use { s ->
+                    s.connect(InetSocketAddress("127.0.0.1", port), 400)
+                    return true
+                }
+            } catch (_: Exception) {
+                try { Thread.sleep(250) } catch (_: Exception) { break }
+            }
+        }
+        return false
+    }
 
     private val musicTicker = object : Runnable {
         override fun run() {
@@ -752,7 +802,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    val call = httpClient.newCall(reqBuilder.build())
+                    val call = clientForUrl(urlStr).newCall(reqBuilder.build())
                     activeCalls[reqId] = call
                     call.execute().use { resp ->
                         val code = resp.code
@@ -780,7 +830,7 @@ class MainActivity : AppCompatActivity() {
                                                 webView.evaluateJavascript("window.__comboHttpDelta && window.__comboHttpDelta($idArg, 'thinking', '')", null)
                                             }
                                         } else if (eventType == "response.output_text.delta") {
-                                            val txt = chunk.optString("delta", "")
+                                            val txt = chunk.optString("delta", "").replace("\u200b", "")
                                             if (txt.isNotEmpty() && txt != "null") {
                                                 contentSb.append(txt)
                                                 val now = System.currentTimeMillis()
@@ -905,7 +955,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
-                    val call = httpClient.newCall(reqBuilder.build())
+                    val call = clientForUrl(urlStr).newCall(reqBuilder.build())
                     activeCalls[reqId] = call
                     call.execute().use { resp ->
                         val code = resp.code
@@ -946,8 +996,9 @@ class MainActivity : AppCompatActivity() {
             val hasWarp = isPkgInstalled("com.cloudflare.onedotonedotonedotone")
             var ip = ""
             try {
-                val req = Request.Builder().url("https://api.ipify.org?format=text").get().build()
-                httpClient.newCall(req).execute().use { resp ->
+                val url = "https://api.ipify.org?format=text"
+                val req = Request.Builder().url(url).get().build()
+                clientForUrl(url).newCall(req).execute().use { resp ->
                     if (resp.isSuccessful) ip = (resp.body?.string() ?: "").trim()
                 }
             } catch (_: Exception) {}
@@ -955,7 +1006,84 @@ class MainActivity : AppCompatActivity() {
                 .put("ip", ip)
                 .put("hasOrbot", hasOrbot)
                 .put("hasWarp", hasWarp)
+                .put("embeddedActive", usqueActive)
                 .toString()
+        }
+
+        @JavascriptInterface
+        fun startVoiceInput() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                        putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Fale sua mensagem...")
+                    }
+                    voiceLauncher.launch(intent)
+                } catch (_: Exception) {
+                    webView.evaluateJavascript("window.__comboVoiceError && window.__comboVoiceError('Voz indisponível neste aparelho.');", null)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun rotateWarpEmbedded(): String {
+            val bin = File(applicationInfo.nativeLibraryDir, "libusque.so")
+            if (!bin.exists()) {
+                return JSONObject().put("ok", false).put("msg", "Binário libusque.so não encontrado no APK.").toString()
+            }
+            return try {
+                usqueActive = false
+                usqueProcess?.destroy()
+                usqueProcess = null
+
+                val cfg = File(filesDir, "usque-config.json")
+                if (cfg.exists()) cfg.delete()
+
+                val regProc = ProcessBuilder(bin.absolutePath, "-c", cfg.absolutePath, "register", "--accept-tos")
+                    .redirectErrorStream(true)
+                    .start()
+                val regOk = regProc.waitFor(20, TimeUnit.SECONDS) && regProc.exitValue() == 0 && cfg.exists()
+                if (!regOk) {
+                    val out = try { regProc.inputStream.bufferedReader().readText().take(120) } catch (_: Exception) { "" }
+                    regProc.destroy()
+                    return JSONObject().put("ok", false).put("msg", "Falha no registro WARP: $out").toString()
+                }
+
+                fun launchProxy(http2: Boolean): Boolean {
+                    usqueProcess?.destroy()
+                    val cmd = mutableListOf(
+                        bin.absolutePath, "-c", cfg.absolutePath,
+                        "http-proxy", "-b", "127.0.0.1", "-p", "18089", "--always-reconnect"
+                    )
+                    if (http2) cmd.add("--http2")
+                    usqueProcess = ProcessBuilder(cmd).redirectErrorStream(true).start()
+                    return waitForLocalPort(18089, 8000)
+                }
+
+                var ready = launchProxy(false)
+                if (!ready) ready = launchProxy(true)
+                if (!ready) {
+                    return JSONObject().put("ok", false).put("msg", "Túnel WARP não respondeu na porta 18089.").toString()
+                }
+
+                usqueActive = true
+                var ip = ""
+                try {
+                    val req = Request.Builder().url("https://api.ipify.org?format=text").get().build()
+                    usqueHttpClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) ip = (resp.body?.string() ?: "").trim()
+                    }
+                } catch (_: Exception) {}
+
+                JSONObject()
+                    .put("ok", true)
+                    .put("ip", ip)
+                    .put("msg", if (ip.isNotBlank()) "IP rotacionado via WARP embarcado: $ip" else "Túnel WARP embarcado ativo!")
+                    .toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("msg", e.message ?: "Erro ao rotacionar WARP").toString()
+            }
         }
 
         @JavascriptInterface
@@ -976,6 +1104,65 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 false
             }
+        }
+
+        @JavascriptInterface
+        fun installApkUpdate(url: String) {
+            Thread {
+                fun emit(pct: Int, status: String, err: String? = null) {
+                    val qStatus = JSONObject.quote(status)
+                    val qErr = if (err != null) JSONObject.quote(err) else "null"
+                    runOnUiThread {
+                        webView.evaluateJavascript("window.__comboApkUpdateProgress && window.__comboApkUpdateProgress($pct, $qStatus, $qErr)", null)
+                    }
+                }
+                try {
+                    emit(5, "Baixando atualização...")
+                    val req = Request.Builder().url(url).build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            emit(0, "", "HTTP ${resp.code} ao baixar APK")
+                            return@use
+                        }
+                        val body = resp.body ?: run {
+                            emit(0, "", "Resposta vazia")
+                            return@use
+                        }
+                        val total = body.contentLength()
+                        val apkFile = File(cacheDir, "ComboStore-Update.apk")
+                        if (apkFile.exists()) apkFile.delete()
+                        var received = 0L
+                        var lastPct = 5
+                        body.byteStream().use { input ->
+                            apkFile.outputStream().use { output ->
+                                val buf = ByteArray(16384)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n <= 0) break
+                                    output.write(buf, 0, n)
+                                    received += n
+                                    if (total > 0) {
+                                        val pct = ((received * 100) / total).toInt().coerceIn(5, 99)
+                                        if (pct != lastPct) {
+                                            lastPct = pct
+                                            emit(pct, "Baixando... ${(received / 1048576.0).let { String.format("%.1f MB", it) }}")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        emit(100, "Abrindo instalador do Android...")
+                        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", apkFile)
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        runOnUiThread { startActivity(intent) }
+                    }
+                } catch (e: Exception) {
+                    emit(0, "", e.message ?: "Falha ao baixar APK")
+                }
+            }.start()
         }
     }
 
@@ -1127,6 +1314,7 @@ class MainActivity : AppCompatActivity() {
             Shizuku.removeRequestPermissionResultListener(shizukuPermListener)
         } catch (_: Exception) {}
         mainHandler.removeCallbacks(musicTicker)
+        usqueProcess?.destroy()
         musicWebView.destroy()
         super.onDestroy()
     }
