@@ -1,6 +1,6 @@
 {
-  "version": "2.6.2",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.2/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.8/ComboStore-Codex.apk",
-  "notes": "Novos botoes Reset Keys (Cloudflare WARP) e Instalar WARP (desabilitado automaticamente quando ja instalado) + caixa de digitacao alargada para caber todos os controles."
+  "version": "2.6.3",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.3/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.6.3/ComboStore-Codex.apk",
+  "notes": "Novos modelos Claude via Zikey (Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5) adicionados no ComboStore Codex Publico (EXE e APK)."
 }
