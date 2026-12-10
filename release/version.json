@@ -1,6 +1,6 @@
 {
   "version": "2.4.9",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.8/ComboStore.Codex.exe",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.9/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.9/ComboStore-Codex.apk",
-  "notes": "Seletor de modelos do APK agora segue 100% a cor do tema ativo (sem vermelho fixo) + botão '+ Usar Meu Jailbreak'."
+  "notes": "v2.4.9: Seletor de modelos do APK na cor do tema, botão '+ Usar Meu Jailbreak', modelos GLM 5.3 / Laguna XS 2.1 e skills Cassandra/Khaos."
 }
