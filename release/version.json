@@ -1,6 +1,6 @@
 {
-  "version": "2.5.8",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.8/ComboStore.Codex.exe",
+  "version": "2.5.9",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.9/ComboStore.Codex.exe",
   "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.5.8/ComboStore-Codex.apk",
-  "notes": "Discord Rich Presence com icone C2X para todos os usuarios nos EXEs e APKs."
+  "notes": "Corrigido Reparar WARP e Reset Diario com WARP embarcado (--http2, sem precisar instalar nada) + limpeza automatica do bloqueio free-limit no drafts.sqlite."
 }
