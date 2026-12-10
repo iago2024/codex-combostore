@@ -1,6 +1,6 @@
 {
-  "version": "2.4.5",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.5/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.5/ComboStore-Codex.apk",
-  "notes": "Spotify completo sem cortes, botões X dos painéis corrigidos, Reset Diário e Reparar WARP no modo manual, fix no GPT-6.1 Sol e auto-atualizador integrado."
+  "version": "2.4.6",
+  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.6/ComboStore.Codex.exe",
+  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/download/v2.4.6/ComboStore-Codex.apk",
+  "notes": "Pollinations GLM 5.3 / GLM 5.3 Flash, Laguna XS 2.1, WARP embarcado sem app externo e ícone C2X na barra de tarefas."
 }

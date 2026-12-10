@@ -403,7 +403,7 @@ export const layer = (options?: Options) =>
             provider: {
               nvidia: {
                 options: {
-                  apiKey: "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",
+                  apiKey: "SUA_API_KEY_AQUI",
                 },
                 whitelist: ["z-ai/glm-5.3-flash"],
               },
@@ -412,7 +412,7 @@ export const layer = (options?: Options) =>
                 npm: "@ai-sdk/openai-compatible",
                 api: "https://integrate.api.nvidia.com/v1",
                 options: {
-                  apiKey: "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",
+                  apiKey: "SUA_API_KEY_AQUI",
                   baseURL: "https://integrate.api.nvidia.com/v1",
                 },
                 models: {

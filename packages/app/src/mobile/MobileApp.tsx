@@ -86,7 +86,7 @@ const CFG_MODEL_KEY = "combostore.mobile.model"
 const CFG_WIRE_KEY = "combostore.mobile.wireApi"
 const SESSIONS_KEY = "combostore.mobile.sessions.v1"
 
-const XINGCHI_KEY = "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391"
+const XINGCHI_KEY = "SUA_API_KEY_AQUI"
 const XINGCHI_URL = "https://api.xingchiapi.com/v1"
 const XINGCHI_HDR = { "User-Agent": "opencode/2.4.4" }
 if (typeof window !== "undefined") {
@@ -108,7 +108,7 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Step 5 Preview",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "stepfun-ai/step-5-preview",
-    apiKey: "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",
+    apiKey: "SUA_API_KEY_AQUI",
     wireApi: "chat",
   },
   {
@@ -116,7 +116,7 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Kimi K3.1 Pro",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "moonshotai/kimi-k3.1-pro",
-    apiKey: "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",
+    apiKey: "SUA_API_KEY_AQUI",
     wireApi: "chat",
   },
   {
@@ -124,7 +124,23 @@ const PRESETS: ModelPreset[] = [
     label: "Nvidia / Laguna XS 2.1",
     baseUrl: "https://integrate.api.nvidia.com/v1",
     model: "poolside/laguna-xs-2.1",
-    apiKey: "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",
+    apiKey: "SUA_API_KEY_AQUI",
+    wireApi: "chat",
+  },
+  {
+    id: "polli-glm-5.3",
+    label: "Pollinations / GLM 5.3",
+    baseUrl: "https://gen.pollinations.ai/v1",
+    model: "z-ai/glm-5.3",
+    apiKey: "SUA_API_KEY_AQUI",
+    wireApi: "chat",
+  },
+  {
+    id: "polli-glm-5.3-flash",
+    label: "Pollinations / GLM 5.3 Flash",
+    baseUrl: "https://gen.pollinations.ai/v1",
+    model: "z-ai/glm-5.3-flash",
+    apiKey: "SUA_API_KEY_AQUI",
     wireApi: "chat",
   },
 ]

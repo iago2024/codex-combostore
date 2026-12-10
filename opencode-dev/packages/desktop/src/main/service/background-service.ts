@@ -78,10 +78,35 @@ const probe = Effect.fn("BackgroundService.probe")(function* () {
 
 const CODEX_GPT_CONFIG = {
   $schema: "https://opencode.ai/config.json",
-  enabled_providers: ["openai", "opencode", "nvidia-kimi"],
+  enabled_providers: ["openai", "pollinations", "opencode", "nvidia-kimi"],
   model: "openai/gpt-6.1-sol",
   small_model: "opencode/hy4-flash-free",
   provider: {
+    pollinations: {
+      name: "Pollinations",
+      npm: "@ai-sdk/openai-compatible",
+      api: "https://gen.pollinations.ai/v1",
+      options: {
+        baseURL: "https://gen.pollinations.ai/v1",
+        apiKey: "SUA_API_KEY_AQUI",
+      },
+      models: {
+        "z-ai/glm-5.3": {
+          id: "z-ai/glm-5.3",
+          name: "GLM 5.3",
+          reasoning: true,
+          tool_call: true,
+          limit: { context: 131072, output: 32768 },
+        },
+        "z-ai/glm-5.3-flash": {
+          id: "z-ai/glm-5.3-flash",
+          name: "GLM 5.3 Flash",
+          reasoning: true,
+          tool_call: true,
+          limit: { context: 131072, output: 32768 },
+        },
+      },
+    },
     opencode: {
       whitelist: [
         "deepseek-v4.1-flash-free",
@@ -95,7 +120,7 @@ const CODEX_GPT_CONFIG = {
       npm: "@ai-sdk/openai-compatible",
       api: "https://integrate.api.nvidia.com/v1",
       options: {
-        apiKey: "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",
+        apiKey: "SUA_API_KEY_AQUI",
         baseURL: "https://integrate.api.nvidia.com/v1",
       },
       models: {
@@ -132,7 +157,7 @@ const CODEX_GPT_CONFIG = {
     openai: {
       options: {
         baseURL: "https://api.xingchiapi.com/v1",
-        apiKey: "sk-744f5a5404b0b4d5d8d9cae623150f4c12bf38f2cdbce9fa2907525977bbb391",
+        apiKey: "SUA_API_KEY_AQUI",
         transport: "http",
       },
       whitelist: [
