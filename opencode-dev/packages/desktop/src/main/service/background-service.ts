@@ -78,35 +78,10 @@ const probe = Effect.fn("BackgroundService.probe")(function* () {
 
 const CODEX_GPT_CONFIG = {
   $schema: "https://opencode.ai/config.json",
-  enabled_providers: ["openai", "kafox", "opencode", "nvidia-kimi"],
+  enabled_providers: ["openai", "opencode", "nvidia-kimi"],
   model: "openai/gpt-6.1-sol",
   small_model: "opencode/hy4-flash-free",
   provider: {
-    kafox: {
-      name: "Kafox",
-      npm: "@ai-sdk/openai-compatible",
-      api: "https://api.kafox.dev/v1",
-      options: {
-        baseURL: "https://api.kafox.dev/v1",
-        apiKey: "kafox_live_KU-0yV4JWClHT36IeVj6s0ZvVt_N4UMA",
-      },
-      models: {
-        "ergo-1-0 (free)": {
-          id: "ergo-1-0 (free)",
-          name: "Ergo 1.0 (Free)",
-          reasoning: true,
-          tool_call: true,
-          limit: { context: 128000, output: 32000 },
-        },
-        "glm-4.5-flash (free)": {
-          id: "glm-4.5-flash (free)",
-          name: "GLM-4.5 Flash (Free)",
-          reasoning: true,
-          tool_call: true,
-          limit: { context: 128000, output: 32000 },
-        },
-      },
-    },
     opencode: {
       whitelist: [
         "deepseek-v4.1-flash-free",
