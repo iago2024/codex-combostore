@@ -127,6 +127,14 @@ const PRESETS: ModelPreset[] = [
     apiKey: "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",
     wireApi: "chat",
   },
+  {
+    id: "laguna-xs-2.1",
+    label: "Nvidia / Laguna XS 2.1",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    model: "poolside/laguna-xs-2.1",
+    apiKey: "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",
+    wireApi: "chat",
+  },
 ]
 
 const CHAT_TOOLS = [

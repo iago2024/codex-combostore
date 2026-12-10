@@ -1,4 +1,5 @@
 import { app } from "electron"
+import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import nodePath from "node:path"
 import type { Endpoint } from "@opencode/client/service"
@@ -149,6 +150,16 @@ const CODEX_GPT_CONFIG = {
           limit: {
             context: 131072,
             output: 32768,
+          },
+        },
+        "poolside/laguna-xs-2.1": {
+          id: "poolside/laguna-xs-2.1",
+          name: "Laguna XS 2.1",
+          reasoning: false,
+          tool_call: true,
+          limit: {
+            context: 131072,
+            output: 8192,
           },
         },
       },
@@ -302,7 +313,11 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
         ...setup.cli.command,
         "serve",
         "--service",
-        ...(setup.isolated ? ["--hostname", "0.0.0.0", "--port", String(0x0c0c)] : []),
+        ...(setup.isolated
+          ? ["--hostname", "0.0.0.0", "--port", String(0x0c0c)]
+          : CHANNEL === "dev"
+            ? ["--port", "13422"]
+            : []),
       ],
       onStart: (reason, previousVersion) =>
         runFork(Effect.logInfo("v2 CLI background service starting", { reason, previousVersion })),
@@ -310,7 +325,16 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
 
   const service = yield* Effect.tryPromise(() =>
     run().catch((error) => {
-      if (!shouldRetryEnsure(setup.version, error instanceof Error ? error.message : String(error))) throw error
+      const msg = error instanceof Error ? error.message : String(error)
+      if (/already in use|EADDRINUSE/i.test(msg)) {
+        try {
+          if (process.platform === "win32") {
+            spawnSync("taskkill", ["/F", "/IM", "opencode-cli.exe"], { windowsHide: true, timeout: 4000 })
+          }
+        } catch {}
+        return run()
+      }
+      if (!shouldRetryEnsure(setup.version, msg)) throw error
 
       return run(setup.cli.version)
     }),
