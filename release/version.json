@@ -1,8 +1,1 @@
-{
-  "version": "2.7.9",
-  "exeUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
-  "apkUrl": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
-  "windows_exe": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe",
-  "android_apk": "https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk",
-  "notes": "v2.7.9: Modelos OpenCode nos APKs atualizados para o endpoint oficial opencode.ai/inference/openai/v1 (chat para HY4/DeepSeek/MiMo e responses para Muse Ember 1.1) + migracao automatica de cache."
-}
+{"exeUrl":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe","version":"2.8.0","linux_x64":"https://github.com/iago2024/codex-combostore/releases/latest/download/Combo2X-Plus-v2.5.5-linux-x64.tar.gz","notes":"v2.8.0 (Plus v2.5.5): Voz pt-BR em tempo real + SkyDive + barra Ok Combo no Plus, Minijogos embutido na lateral, rota GPT Xingchi e Linux x64/arm64.","windows_exe":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe","apkUrl":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk","linux_arm64":"https://github.com/iago2024/codex-combostore/releases/latest/download/Combo2X-Plus-v2.5.5-linux-arm64.tar.gz","android_apk":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk"}
