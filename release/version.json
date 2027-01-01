@@ -1,1 +1,12 @@
-{"exeUrl":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe","linux_arm64":"https://github.com/iago2024/codex-combostore/releases/latest/download/Combo2X-Plus-v2.5.5-linux-arm64.tar.gz","apkUrl":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk","version":"2.8.0","android_apk":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore-Codex.apk","notes":"v2.8.0 (v2.5.5): Barra Ok Combo no topo, voz pt-BR + modo contínuo, SkyDive, Minijogos embutido, QR Code corrigido e Free/Plus Windows \u0026 Linux x64/arm64.","windows_exe":"https://github.com/iago2024/codex-combostore/releases/latest/download/ComboStore.Codex.exe","linux_free_x64":"https://github.com/iago2024/codex-combostore/releases/latest/download/Combo2X-Free-v2.5.5-linux-x64.tar.gz","linux_x64":"https://github.com/iago2024/codex-combostore/releases/latest/download/Combo2X-Plus-v2.5.5-linux-x64.tar.gz","linux_free_arm64":"https://github.com/iago2024/codex-combostore/releases/latest/download/Combo2X-Free-v2.5.5-linux-arm64.tar.gz"}
+{
+    "version":  "2.8.1",
+    "exeUrl":  "https://github.com/iago2024/codex-combostore/releases/download/v2.8.1/ComboStore.Codex.exe",
+    "windows_exe":  "https://github.com/iago2024/codex-combostore/releases/download/v2.8.1/ComboStore.Codex.exe",
+    "apkUrl":  "https://github.com/iago2024/codex-combostore/releases/download/v2.8.1/ComboStore-Codex.apk",
+    "android_apk":  "https://github.com/iago2024/codex-combostore/releases/download/v2.8.1/ComboStore-Codex.apk",
+    "linux_x64":  "https://github.com/iago2024/combo2x/releases/download/v2.5.7/Combo2X-Plus-v2.5.7-linux-x64.tar.gz",
+    "linux_arm64":  "https://github.com/iago2024/combo2x/releases/download/v2.5.7/Combo2X-Plus-v2.5.7-linux-arm64.tar.gz",
+    "linux_free_x64":  "https://github.com/iago2024/combo2x/releases/download/v2.5.7/Combo2X-Free-v2.5.7-linux-x64.tar.gz",
+    "linux_free_arm64":  "https://github.com/iago2024/combo2x/releases/download/v2.5.7/Combo2X-Free-v2.5.7-linux-arm64.tar.gz",
+    "notes":  "v2.8.1 (v2.5.7): nova URL DeepSeek Privado (10 modelos: 30 min Free + 1h espera / ilimitado Plus), limpeza automática de versões antigas ao atualizar e microfone PT-BR automático."
+}
